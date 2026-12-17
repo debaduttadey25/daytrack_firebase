@@ -1,0 +1,508 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DataContext } from './data-context';
+import { BLOCK_CATEGORIES, DATA_VERSION, DEFAULT_SETTINGS, GOAL_CATEGORIES, PRIORITIES } from '../lib/constants';
+import { clamp, createId, formatTime12, fromDateKey, toDateKey } from '../lib/dateUtils';
+import {
+  buildNotifications,
+  computeDayMetrics,
+  findOverlap,
+  getBlockEndTime,
+  getTodayBlocks,
+  getTodayGoals,
+  getWeeklySeries,
+  validateBlockWindow,
+} from '../lib/metrics';
+import { createSeedData } from '../lib/seed';
+import { STORAGE_KEYS, readStorage, writeStorage } from '../lib/storage';
+
+const VALID_BLOCK_STATUSES = ['completed', 'in-progress', 'upcoming', 'missed'];
+const MAX_TEXT = 2000;
+
+function cleanText(value, max = 280) {
+  return String(value ?? '').trim().slice(0, max);
+}
+
+function sanitizeGoal(goal, fallbackDate) {
+  return {
+    id: String(goal.id),
+    title: cleanText(goal.title, 120) || 'Untitled goal',
+    description: cleanText(goal.description, 500),
+    category: cleanText(goal.category, 40) || 'Development',
+    priority: PRIORITIES.includes(goal.priority) ? goal.priority : 'Medium',
+    date: /^\d{4}-\d{2}-\d{2}$/.test(goal.date) ? goal.date : fallbackDate,
+    startTime: /^\d{2}:\d{2}$/.test(goal.startTime || '') ? goal.startTime : '',
+    durationMin: clamp(Number(goal.durationMin) || 60, 15, 720),
+    notes: cleanText(goal.notes, 1000),
+    completed: Boolean(goal.completed),
+    completedAt: goal.completedAt || null,
+    createdAt: goal.createdAt || new Date().toISOString(),
+  };
+}
+
+function sanitizeBlock(block, fallbackDate) {
+  const durationMin = clamp(Number(block.durationMin) || 60, 15, 720);
+  const status = VALID_BLOCK_STATUSES.includes(block.status) ? block.status : 'upcoming';
+  const rawActual = Number(block.actualMin);
+  let actualMin = 0;
+  if (status !== 'upcoming') {
+    if (Number.isFinite(rawActual) && block.actualMin !== null && block.actualMin !== '') {
+      actualMin = clamp(rawActual, 0, durationMin);
+    } else if (status === 'completed') {
+      actualMin = durationMin;
+    }
+  }
+  return {
+    id: String(block.id),
+    title: cleanText(block.title, 120) || 'Untitled block',
+    category: BLOCK_CATEGORIES.includes(block.category) ? block.category : cleanText(block.category, 40) || 'Deep Work',
+    date: /^\d{4}-\d{2}-\d{2}$/.test(block.date) ? block.date : fallbackDate,
+    startTime: /^\d{2}:\d{2}$/.test(block.startTime || '') ? block.startTime : '09:00',
+    durationMin,
+    status,
+    actualMin,
+    notes: cleanText(block.notes, 1000),
+    createdAt: block.createdAt || new Date().toISOString(),
+  };
+}
+
+function sanitizeSession(session, fallbackDate) {
+  return {
+    id: String(session.id),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(session.date) ? session.date : fallbackDate,
+    label: cleanText(session.label, 120) || 'Focus session',
+    category: cleanText(session.category, 40) || 'Deep Work',
+    minutes: clamp(Math.round(Number(session.minutes) || 0), 1, 720),
+    goalId: session.goalId || null,
+    completedAt: session.completedAt || new Date().toISOString(),
+  };
+}
+
+function normalizeData(raw) {
+  const seed = createSeedData();
+  if (!raw || typeof raw !== 'object' || raw.version !== DATA_VERSION) return seed;
+
+  const fallbackDate = seed.meta.seedDate;
+  const goals = Array.isArray(raw.goals)
+    ? raw.goals.filter((goal) => goal && goal.id && goal.date).map((goal) => sanitizeGoal(goal, fallbackDate))
+    : [];
+  const blocks = Array.isArray(raw.blocks)
+    ? raw.blocks.filter((block) => block && block.id).map((block) => sanitizeBlock(block, fallbackDate))
+    : [];
+  const focusSessions = Array.isArray(raw.focusSessions)
+    ? raw.focusSessions.filter((session) => session && session.id).map((session) => sanitizeSession(session, fallbackDate))
+    : [];
+
+  return {
+    version: DATA_VERSION,
+    goals,
+    blocks,
+    focusSessions,
+    reflections: raw.reflections && typeof raw.reflections === 'object' ? raw.reflections : {},
+    history: raw.history && typeof raw.history === 'object' ? raw.history : seed.history,
+    settings: { ...DEFAULT_SETTINGS, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) },
+    readNotificationIds: Array.isArray(raw.readNotificationIds)
+      ? raw.readNotificationIds.filter((id) => typeof id === 'string')
+      : [],
+    meta: raw.meta && typeof raw.meta === 'object' ? raw.meta : seed.meta,
+  };
+}
+
+function loadInitialData() {
+  const stored = readStorage(STORAGE_KEYS.data, null);
+  if (!stored) return createSeedData();
+  return normalizeData(stored);
+}
+
+export function DataProvider({ children }) {
+  const [data, setData] = useState(loadInitialData);
+  const [todayKey, setTodayKey] = useState(() => toDateKey());
+  const dataRef = useRef(data);
+
+  const commit = useCallback((updater) => {
+    const previous = dataRef.current;
+    const next = typeof updater === 'function' ? updater(previous) : updater;
+    dataRef.current = next;
+    setData(next);
+    return next;
+  }, []);
+
+  // Persist every change locally.
+  useEffect(() => {
+    const saved = writeStorage(STORAGE_KEYS.data, data);
+    if (!saved) {
+      console.warn('DayTrack could not persist data to localStorage. Storage may be full or blocked.');
+    }
+  }, [data]);
+
+  // Refresh the logical "today" if the app stays open across midnight.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setTodayKey((previous) => {
+        const next = toDateKey();
+        return previous === next ? previous : next;
+      });
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  // Keep multiple open tabs in sync.
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== STORAGE_KEYS.data || !event.newValue) return;
+      try {
+        const next = normalizeData(JSON.parse(event.newValue));
+        dataRef.current = next;
+        setData(next);
+      } catch {
+        // Ignore malformed writes from other contexts.
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  /* ------------------------------- Goals -------------------------------- */
+
+  const addGoal = useCallback(
+    (input) => {
+      const title = cleanText(input.title, 120);
+      if (!title) throw new Error('Goal title is required.');
+      const durationMin = clamp(Number(input.durationMin) || 60, 15, 720);
+      const nowIso = new Date().toISOString();
+
+      return commit((previous) => {
+        const goal = {
+          id: createId('goal'),
+          title,
+          description: cleanText(input.description, 500),
+          category: GOAL_CATEGORIES.includes(input.category) ? input.category : 'Development',
+          priority: PRIORITIES.includes(input.priority) ? input.priority : 'Medium',
+          date: /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : todayKey,
+          startTime: /^\d{2}:\d{2}$/.test(input.startTime || '') ? input.startTime : '',
+          durationMin,
+          notes: cleanText(input.notes, MAX_TEXT),
+          completed: false,
+          completedAt: null,
+          createdAt: nowIso,
+        };
+        return { ...previous, goals: [goal, ...previous.goals] };
+      });
+    },
+    [commit, todayKey],
+  );
+
+  const updateGoal = useCallback(
+    (id, patch) => {
+      const title = cleanText(patch.title, 120);
+      if (!title) throw new Error('Goal title is required.');
+      const durationMin = clamp(Number(patch.durationMin) || 60, 15, 720);
+
+      return commit((previous) => ({
+        ...previous,
+        goals: previous.goals.map((goal) =>
+          goal.id === id
+            ? {
+                ...goal,
+                title,
+                description: cleanText(patch.description, 500),
+                category: GOAL_CATEGORIES.includes(patch.category) ? patch.category : goal.category,
+                priority: PRIORITIES.includes(patch.priority) ? patch.priority : goal.priority,
+                date: /^\d{4}-\d{2}-\d{2}$/.test(patch.date || '') ? patch.date : goal.date,
+                startTime: /^\d{2}:\d{2}$/.test(patch.startTime || '') ? patch.startTime : '',
+                durationMin,
+                notes: cleanText(patch.notes, MAX_TEXT),
+              }
+            : goal,
+        ),
+      }));
+    },
+    [commit],
+  );
+
+  const toggleGoal = useCallback(
+    (id) => {
+      return commit((previous) => ({
+        ...previous,
+        goals: previous.goals.map((goal) => {
+          if (goal.id !== id) return goal;
+          const nextCompleted = !goal.completed;
+          return {
+            ...goal,
+            completed: nextCompleted,
+            completedAt: nextCompleted ? new Date().toISOString() : null,
+          };
+        }),
+      }));
+    },
+    [commit],
+  );
+
+  const deleteGoal = useCallback(
+    (id) => {
+      return commit((previous) => ({
+        ...previous,
+        goals: previous.goals.filter((goal) => goal.id !== id),
+        focusSessions: previous.focusSessions.map((session) =>
+          session.goalId === id ? { ...session, goalId: null } : session,
+        ),
+      }));
+    },
+    [commit],
+  );
+
+  /* ------------------------------ Focus timer ---------------------------- */
+
+  const addFocusSession = useCallback(
+    (input) => {
+      const minutes = clamp(Math.round(Number(input.minutes) || 0), 1, 720);
+      const nowIso = new Date().toISOString();
+      return commit((previous) => {
+        const session = {
+          id: createId('focus'),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : todayKey,
+          label: cleanText(input.label, 120) || 'Focus session',
+          category: BLOCK_CATEGORIES.includes(input.category) ? input.category : 'Deep Work',
+          minutes,
+          goalId: input.goalId || null,
+          completedAt: nowIso,
+        };
+        return { ...previous, focusSessions: [session, ...previous.focusSessions] };
+      });
+    },
+    [commit, todayKey],
+  );
+
+  /* ------------------------------- Blocks -------------------------------- */
+
+  const addBlock = useCallback(
+    (input) => {
+      return commit((previous) => {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : todayKey;
+        const durationMin = clamp(Number(input.durationMin) || 60, 15, 480);
+        const startTime = /^\d{2}:\d{2}$/.test(input.startTime || '') ? input.startTime : '09:00';
+        const windowError = validateBlockWindow(startTime, durationMin);
+        if (windowError) throw new Error(windowError);
+
+        const candidate = {
+          id: createId('block'),
+          title: cleanText(input.title, 120),
+          category: BLOCK_CATEGORIES.includes(input.category) ? input.category : 'Deep Work',
+          date,
+          startTime,
+          durationMin,
+          status: 'upcoming',
+          actualMin: 0,
+          notes: cleanText(input.notes, MAX_TEXT),
+          createdAt: new Date().toISOString(),
+        };
+        if (!candidate.title) throw new Error('Activity title is required.');
+
+        const conflict = findOverlap(previous.blocks, candidate);
+        if (conflict) {
+          throw new Error(
+            `This block overlaps "${conflict.title}" (${formatTime12(conflict.startTime)} – ${formatTime12(getBlockEndTime(conflict))}). Choose another time.`,
+          );
+        }
+
+        return { ...previous, blocks: [...previous.blocks, candidate] };
+      });
+    },
+    [commit, todayKey],
+  );
+
+  const updateBlock = useCallback(
+    (id, patch) => {
+      return commit((previous) => {
+        const existing = previous.blocks.find((block) => block.id === id);
+        if (!existing) throw new Error('This time block no longer exists.');
+
+        const durationMin = clamp(Number(patch.durationMin ?? existing.durationMin) || 60, 15, 480);
+        const startTime =
+          /^\d{2}:\d{2}$/.test(patch.startTime || '') ? patch.startTime : existing.startTime;
+        const windowError = validateBlockWindow(startTime, durationMin);
+        if (windowError) throw new Error(windowError);
+
+        const title = patch.title !== undefined ? cleanText(patch.title, 120) : existing.title;
+        if (!title) throw new Error('Activity title is required.');
+
+        const candidate = {
+          ...existing,
+          title,
+          category: BLOCK_CATEGORIES.includes(patch.category) ? patch.category : existing.category,
+          startTime,
+          durationMin,
+          notes: patch.notes !== undefined ? cleanText(patch.notes, MAX_TEXT) : existing.notes,
+        };
+
+        const conflict = findOverlap(previous.blocks, candidate);
+        if (conflict) {
+          throw new Error(
+            `This block overlaps "${conflict.title}" (${formatTime12(conflict.startTime)} – ${formatTime12(getBlockEndTime(conflict))}). Choose another time.`,
+          );
+        }
+
+        const nextActual =
+          existing.status === 'completed'
+            ? durationMin
+            : clamp(Number(existing.actualMin) || 0, 0, durationMin);
+
+        candidate.actualMin = nextActual;
+        return {
+          ...previous,
+          blocks: previous.blocks.map((block) => (block.id === id ? candidate : block)),
+        };
+      });
+    },
+    [commit],
+  );
+
+  const toggleBlock = useCallback(
+    (id) => {
+      return commit((previous) => ({
+        ...previous,
+        blocks: previous.blocks.map((block) => {
+          if (block.id !== id) return block;
+          if (block.status === 'completed') {
+            return { ...block, status: 'upcoming', actualMin: 0 };
+          }
+          return { ...block, status: 'completed', actualMin: block.durationMin };
+        }),
+      }));
+    },
+    [commit],
+  );
+
+  const moveBlock = useCallback(
+    (id, startTime) => updateBlock(id, { startTime }),
+    [updateBlock],
+  );
+
+  const deleteBlock = useCallback(
+    (id) => {
+      return commit((previous) => ({
+        ...previous,
+        blocks: previous.blocks.filter((block) => block.id !== id),
+      }));
+    },
+    [commit],
+  );
+
+  /* --------------------------- Reflections & settings -------------------- */
+
+  const saveReflection = useCallback(
+    (dateKey, reflection) => {
+      return commit((previous) => ({
+        ...previous,
+        reflections: {
+          ...previous.reflections,
+          [dateKey]: {
+            accomplish: cleanText(reflection.accomplish, MAX_TEXT),
+            prevent: cleanText(reflection.prevent, MAX_TEXT),
+            improve: cleanText(reflection.improve, MAX_TEXT),
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      }));
+    },
+    [commit],
+  );
+
+  const updateSettings = useCallback(
+    (patch) => {
+      return commit((previous) => {
+        const nextSettings = { ...previous.settings, ...patch };
+        if (patch.dailyFocusTargetMin !== undefined) {
+          nextSettings.dailyFocusTargetMin = clamp(
+            Math.round(Number(patch.dailyFocusTargetMin) || 360),
+            30,
+            960,
+          );
+        }
+        if (patch.notificationsEnabled !== undefined) {
+          nextSettings.notificationsEnabled = Boolean(patch.notificationsEnabled);
+        }
+        return { ...previous, settings: nextSettings };
+      });
+    },
+    [commit],
+  );
+
+  const markNotificationsRead = useCallback(
+    (ids) => {
+      if (!Array.isArray(ids) || ids.length === 0) return undefined;
+      return commit((previous) => ({
+        ...previous,
+        readNotificationIds: [...new Set([...(previous.readNotificationIds || []), ...ids])],
+      }));
+    },
+    [commit],
+  );
+
+  const resetData = useCallback(() => {
+    return commit(createSeedData());
+  }, [commit]);
+
+  /* ------------------------------ Derived state -------------------------- */
+
+  const today = useMemo(() => fromDateKey(todayKey), [todayKey]);
+  const metrics = useMemo(() => computeDayMetrics(data, todayKey), [data, todayKey]);
+  const weeklySeries = useMemo(() => getWeeklySeries(data, todayKey, metrics), [data, todayKey, metrics]);
+  const notifications = useMemo(() => buildNotifications(metrics), [metrics]);
+  const unreadNotifications = useMemo(() => {
+    const read = new Set(data.readNotificationIds || []);
+    return notifications.filter((notification) => !read.has(notification.id));
+  }, [notifications, data.readNotificationIds]);
+
+  const value = useMemo(
+    () => ({
+      data,
+      todayKey,
+      today,
+      metrics,
+      weeklySeries,
+      notifications,
+      unreadNotifications,
+      todayGoals: getTodayGoals(data, todayKey),
+      todayBlocks: getTodayBlocks(data, todayKey),
+      addGoal,
+      updateGoal,
+      toggleGoal,
+      deleteGoal,
+      addFocusSession,
+      addBlock,
+      updateBlock,
+      toggleBlock,
+      moveBlock,
+      deleteBlock,
+      saveReflection,
+      updateSettings,
+      markNotificationsRead,
+      resetData,
+    }),
+    [
+      data,
+      todayKey,
+      today,
+      metrics,
+      weeklySeries,
+      notifications,
+      unreadNotifications,
+      addGoal,
+      updateGoal,
+      toggleGoal,
+      deleteGoal,
+      addFocusSession,
+      addBlock,
+      updateBlock,
+      toggleBlock,
+      moveBlock,
+      deleteBlock,
+      saveReflection,
+      updateSettings,
+      markNotificationsRead,
+      resetData,
+    ],
+  );
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
