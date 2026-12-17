@@ -112,14 +112,14 @@ export default function SearchDialog({ onClose }) {
 
   return (
     <Modal open onClose={onClose} labelledBy={headingId} className="max-w-xl">
-      <div className="overflow-hidden rounded-lg bg-surface-container">
+      <div className="overflow-hidden rounded-2xl bg-surface-container-low">
         <h2 id={headingId} className="sr-only">
           Search DayTrack
         </h2>
 
-        <div className="flex items-center gap-3 border-b border-outline-variant px-4 py-3">
-          <span className="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">
-            search
+        <div className="flex items-center gap-3 border-b border-outline-variant px-4 py-3.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary" aria-hidden="true">
+            <span className="material-symbols-outlined text-[19px]">search</span>
           </span>
           <input
             ref={inputRef}
@@ -135,14 +135,14 @@ export default function SearchDialog({ onClose }) {
               setActiveIndex(0);
             }}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search goals, schedule blocks, or pages..."
-            className="min-w-0 flex-1 border-none bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-0"
+            placeholder="Search goals, schedule blocks, or pages…"
+            className="min-w-0 flex-1 border-none bg-transparent p-0 font-body text-body-lg text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-0"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="rounded border border-outline-variant bg-surface-container-high px-2 py-1 font-mono text-[11px] text-on-surface-variant transition-colors hover:text-on-surface"
+            className="dt-kbd transition-colors hover:text-on-surface"
           >
             Esc
           </button>
@@ -155,11 +155,14 @@ export default function SearchDialog({ onClose }) {
           className="max-h-[58vh] overflow-y-auto p-2"
         >
           {results.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-              <span className="material-symbols-outlined text-[30px] text-on-surface-variant" aria-hidden="true">
-                search_off
+            <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+              <span
+                className="flex h-12 w-12 items-center justify-center rounded-xl border border-outline-variant bg-surface-container text-on-surface-variant"
+                aria-hidden="true"
+              >
+                <span className="material-symbols-outlined text-[24px]">search_off</span>
               </span>
-              <p className="font-label text-label-lg text-on-surface">No matches found</p>
+              <p className="mt-1 font-label text-label-lg font-semibold text-on-surface">No matches found</p>
               <p className="max-w-xs font-body text-body-sm text-on-surface-variant">
                 Try a shorter keyword, a category like “Study”, or a page name like “Reports”.
               </p>
@@ -172,7 +175,7 @@ export default function SearchDialog({ onClose }) {
               return (
                 <Fragment key={result.key}>
                   {showHeading ? (
-                    <p className="px-3 pb-1 pt-3 font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+                    <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-on-surface-variant/70 first:pt-1.5">
                       {TYPE_LABELS[result.type]}
                     </p>
                   ) : null}
@@ -183,24 +186,24 @@ export default function SearchDialog({ onClose }) {
                     aria-selected={isActive}
                     onClick={() => handleSelect(result)}
                     onMouseEnter={() => setActiveIndex(index)}
-                    className={`flex w-full items-center gap-3 rounded px-3 py-2.5 text-left transition-colors duration-150 ${
+                    className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-100 ${
                       isActive
-                        ? 'bg-surface-container-high text-on-surface'
-                        : 'text-on-surface-variant hover:bg-surface-container'
+                        ? 'border-primary/25 bg-primary/10 text-on-surface'
+                        : 'border-transparent text-on-surface-variant hover:bg-surface-container'
                     }`}
                   >
                     <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded ${
-                        isActive && result.type === 'page'
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                        isActive
                           ? 'bg-primary/15 text-primary'
-                          : 'bg-surface-container-highest text-on-surface-variant'
+                          : 'bg-surface-container-high text-on-surface-variant'
                       }`}
                       aria-hidden="true"
                     >
                       <span className="material-symbols-outlined text-[18px]">{result.icon}</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-label text-label-lg text-on-surface">
+                      <span className="block truncate font-label text-label-lg font-medium text-on-surface">
                         {result.title}
                       </span>
                       <span className="mt-0.5 block truncate font-body text-body-sm text-on-surface-variant">
@@ -209,7 +212,7 @@ export default function SearchDialog({ onClose }) {
                     </span>
                     <span
                       className={`material-symbols-outlined text-[18px] ${
-                        isActive ? 'text-primary' : 'text-on-surface-variant/50'
+                        isActive ? 'text-primary' : 'text-on-surface-variant/40'
                       }`}
                       aria-hidden="true"
                     >
@@ -222,18 +225,18 @@ export default function SearchDialog({ onClose }) {
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-outline-variant px-4 py-2.5 font-label text-label-sm text-on-surface-variant">
+        <footer className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-outline-variant bg-surface-container-lowest px-4 py-3 font-label text-label-sm text-on-surface-variant">
           <span className="inline-flex items-center gap-1.5">
-            <kbd className="rounded border border-outline-variant bg-surface-container-high px-1.5 py-0.5 font-mono text-[10px]">↑</kbd>
-            <kbd className="rounded border border-outline-variant bg-surface-container-high px-1.5 py-0.5 font-mono text-[10px]">↓</kbd>
+            <kbd className="dt-kbd">↑</kbd>
+            <kbd className="dt-kbd">↓</kbd>
             navigate
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <kbd className="rounded border border-outline-variant bg-surface-container-high px-1.5 py-0.5 font-mono text-[10px]">Enter</kbd>
+            <kbd className="dt-kbd">Enter</kbd>
             open
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <kbd className="rounded border border-outline-variant bg-surface-container-high px-1.5 py-0.5 font-mono text-[10px]">Esc</kbd>
+            <kbd className="dt-kbd">Esc</kbd>
             close
           </span>
         </footer>

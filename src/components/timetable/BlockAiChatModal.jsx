@@ -19,24 +19,24 @@ function ChatBubble({ message }) {
   const isUser = message.role === 'user';
 
   return (
-    <div className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}>
+    <div className={`dt-fade-in flex items-start gap-3 ${isUser ? 'flex-row-reverse' : ''}`}>
       <span
-        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
           isUser
             ? 'bg-surface-container-highest text-on-surface-variant'
-            : 'bg-primary/20 text-primary'
+            : 'dt-icon-tile bg-gradient-to-br from-primary-container to-secondary-container text-white'
         }`}
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[16px]">
+        <span className="material-symbols-outlined text-[17px]">
           {isUser ? 'person' : 'auto_awesome'}
         </span>
       </span>
       <div
-        className={`max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3.5 py-2.5 font-body text-body-sm leading-relaxed ${
+        className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 font-body text-body-md leading-relaxed ${
           isUser
-            ? 'rounded-tr-sm bg-primary-container text-on-primary-container'
-            : 'rounded-tl-sm border border-outline-variant bg-surface-container-high text-on-surface'
+            ? 'rounded-tr-md bg-primary-container text-on-primary-container shadow-[0_10px_24px_-14px_color-mix(in_srgb,var(--dt-primary-container)_75%,transparent)]'
+            : 'rounded-tl-md border border-outline-variant/80 bg-surface-container-high text-on-surface'
         }`}
       >
         {message.text}
@@ -250,18 +250,37 @@ export default function BlockAiChatModal({ block = null, chat = null, onClose })
   return (
     <Modal open onClose={handleClose} labelledBy={headingId} className="max-w-2xl">
       <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
-        <header className="flex items-start justify-between gap-4 border-b border-outline-variant px-5 pb-4 pt-5 sm:px-6">
+        <header className="flex items-start justify-between gap-4 border-b border-outline-variant/80 bg-surface-container-lowest/50 px-5 pb-4 pt-5 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
+              className="dt-icon-tile mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-primary-container to-secondary-container text-white"
               aria-hidden="true"
             >
               <span className="material-symbols-outlined text-[22px]">auto_awesome</span>
             </span>
             <div className="min-w-0">
-              <h2 id={headingId} className="font-headline text-title-lg text-on-surface">
-                AI Block Assistant
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id={headingId} className="font-headline text-title-lg text-on-surface">
+                  AI Block Assistant
+                </h2>
+                {readOnly ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/12 px-2 py-0.5 font-label text-label-sm text-primary">
+                    <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+                      bookmark
+                    </span>
+                    Saved
+                  </span>
+                ) : null}
+                {!readOnly && busy ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border border-tertiary/30 bg-tertiary/10 px-2 py-0.5 font-label text-label-sm text-tertiary"
+                    role="status"
+                  >
+                    <span className="dt-pulse-dot h-1.5 w-1.5 rounded-full bg-tertiary" aria-hidden="true" />
+                    {status === 'streaming' ? 'Answering' : 'Thinking'}
+                  </span>
+                ) : null}
+              </div>
               <p className="mt-0.5 truncate font-body text-body-sm text-on-surface-variant">
                 {readOnly
                   ? `${chat?.blockTitle || 'Saved AI chat'} · ${formatShortDate(chat?.date)}`
@@ -273,7 +292,7 @@ export default function BlockAiChatModal({ block = null, chat = null, onClose })
             type="button"
             onClick={handleClose}
             aria-label="Close AI chat"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container-high text-on-surface-variant transition-colors hover:text-on-surface"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-outline-variant/80 bg-surface-container-high/70 text-on-surface-variant transition-colors hover:border-outline hover:bg-surface-container-highest hover:text-on-surface"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               close
@@ -283,19 +302,19 @@ export default function BlockAiChatModal({ block = null, chat = null, onClose })
 
         <div
           ref={scrollRef}
-          className="flex min-h-[240px] flex-1 flex-col gap-3 overflow-y-auto px-5 py-4 sm:px-6"
+          className="flex min-h-[260px] flex-1 flex-col gap-4 overflow-y-auto bg-surface-container-lowest/30 px-5 py-5 sm:px-6"
           aria-live="polite"
         >
           {messages.map((message, index) =>
             message.role === 'assistant' && !message.text ? (
-              <div key={`typing-${index}`} className="flex items-start gap-2.5">
+              <div key={`typing-${index}`} className="flex items-start gap-3">
                 <span
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary"
+                  className="dt-icon-tile mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-primary-container to-secondary-container text-white"
                   aria-hidden="true"
                 >
-                  <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+                  <span className="material-symbols-outlined text-[17px]">auto_awesome</span>
                 </span>
-                <div className="flex items-center gap-1 rounded-xl rounded-tl-sm border border-outline-variant bg-surface-container-high px-3.5 py-3">
+                <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-md border border-outline-variant/80 bg-surface-container-high px-4 py-3.5">
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-on-surface-variant [animation-delay:-0.3s]" />
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-on-surface-variant [animation-delay:-0.15s]" />
                   <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-on-surface-variant" />
@@ -310,7 +329,7 @@ export default function BlockAiChatModal({ block = null, chat = null, onClose })
           {error ? (
             <div
               role="alert"
-              className="flex flex-col gap-2 rounded border border-error/30 bg-error/10 px-3 py-2.5 font-body text-body-sm text-error"
+              className="flex flex-col gap-2.5 rounded-[12px] border border-error/30 bg-error/10 px-3.5 py-3 font-body text-body-sm text-error"
             >
               <div className="flex items-start gap-2">
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -322,7 +341,7 @@ export default function BlockAiChatModal({ block = null, chat = null, onClose })
                 <button
                   type="button"
                   onClick={handleRetry}
-                  className={`${BTN_SECONDARY} self-start px-3 py-1.5 text-body-sm`}
+                  className={`${BTN_SECONDARY} self-start px-3 py-1.5 font-label text-label-md`}
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     refresh
@@ -337,87 +356,111 @@ export default function BlockAiChatModal({ block = null, chat = null, onClose })
         {!readOnly ? (
           <form
             onSubmit={handleSend}
-            className="flex items-center gap-2 border-t border-outline-variant px-5 py-3 sm:px-6"
+            className="border-t border-outline-variant/80 bg-surface-container-low/60 px-5 py-3 sm:px-6"
           >
             <label htmlFor={`${headingId}-input`} className="sr-only">
               Ask a follow-up question about this activity
             </label>
-            <input
-              id={`${headingId}-input`}
-              type="text"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Ask a follow-up about this block…"
-              maxLength={1000}
-              disabled={busy}
-              className="min-w-0 flex-1 rounded-[12px] border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={busy || !draft.trim()}
-              aria-label="Send message"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-primary-container text-on-primary-container transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                send
+            <div className="flex items-center gap-2 rounded-[14px] border border-outline-variant bg-surface-container-lowest px-2 py-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-primary/60 focus-within:ring-4 focus-within:ring-primary/12">
+              <span
+                className="material-symbols-outlined pl-1.5 text-[18px] text-on-surface-variant"
+                aria-hidden="true"
+              >
+                chat_bubble
               </span>
-            </button>
+              <input
+                id={`${headingId}-input`}
+                type="text"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Ask a follow-up about this block…"
+                maxLength={1000}
+                disabled={busy}
+                className="min-w-0 flex-1 border-none bg-transparent px-1 py-1.5 font-body text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-0 disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={busy || !draft.trim()}
+                aria-label="Send message"
+                className="dt-btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-primary-container text-on-primary-container transition-all disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  send
+                </span>
+              </button>
+            </div>
           </form>
         ) : null}
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant bg-surface-container-low px-5 py-3 sm:px-6">
-          <p className="font-body text-body-sm text-on-surface-variant">
-            {readOnly ? (
-              <>Saved {formatShortDate(chat?.date)}</>
-            ) : isPro ? (
-              <>
-                <span className="font-semibold text-tertiary">Pro plan</span> · unlimited saved AI chats
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-on-surface">{remaining}</span> of{' '}
-                {AI_CHAT_DAILY_FREE_LIMIT} saved AI chats left today ·{' '}
-                <span className="text-primary">Pro is unlimited</span>
-              </>
-            )}
-          </p>
+        <footer className="border-t border-outline-variant/80 bg-surface-container-low px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 font-body text-body-sm text-on-surface-variant">
+              {readOnly ? (
+                <p>
+                  Saved {formatShortDate(chat?.date)}
+                </p>
+              ) : isPro ? (
+                <p>
+                  <span className="font-semibold text-tertiary">Pro plan</span> · unlimited saved AI chats
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p>
+                    <span className="font-semibold text-on-surface">{remaining}</span> of{' '}
+                    {AI_CHAT_DAILY_FREE_LIMIT} saved AI chats left today ·{' '}
+                    <span className="text-primary">Pro is unlimited</span>
+                  </p>
+                  <span className="hidden items-center gap-1 sm:inline-flex" aria-hidden="true">
+                    {Array.from({ length: AI_CHAT_DAILY_FREE_LIMIT }, (_, index) => (
+                      <span
+                        key={index}
+                        className={`h-1.5 w-4 rounded-full ${
+                          index < savedToday ? 'bg-primary-container' : 'bg-surface-container-highest'
+                        }`}
+                      />
+                    ))}
+                  </span>
+                </div>
+              )}
+            </div>
 
-          <div className="flex items-center gap-2">
-            {!readOnly ? (
-              <button
-                type="button"
-                onClick={handleNewChat}
-                disabled={busy}
-                className={BTN_SECONDARY}
-                title="Start a new conversation about this block"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  add_comment
-                </span>
-                New chat
+            <div className="flex flex-wrap items-center gap-2">
+              {!readOnly ? (
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  disabled={busy}
+                  className={BTN_SECONDARY}
+                  title="Start a new conversation about this block"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    add_comment
+                  </span>
+                  New chat
+                </button>
+              ) : null}
+              <button type="button" onClick={handleClose} className={BTN_SECONDARY}>
+                {readOnly ? 'Close' : 'Not now'}
               </button>
-            ) : null}
-            <button type="button" onClick={handleClose} className={BTN_SECONDARY}>
-              {readOnly ? 'Close' : 'Not now'}
-            </button>
-            {!readOnly ? (
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={!canSave}
-                className={BTN_PRIMARY}
-                title={
-                  limitReached
-                    ? `Free plan allows ${AI_CHAT_DAILY_FREE_LIMIT} saved AI chats per day.`
-                    : undefined
-                }
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {savedId ? 'check' : 'bookmark_add'}
-                </span>
-                {savedId ? 'Saved' : 'Save chat'}
-              </button>
-            ) : null}
+              {!readOnly ? (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={!canSave}
+                  className={BTN_PRIMARY}
+                  title={
+                    limitReached
+                      ? `Free plan allows ${AI_CHAT_DAILY_FREE_LIMIT} saved AI chats per day.`
+                      : undefined
+                  }
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {savedId ? 'check' : 'bookmark_add'}
+                  </span>
+                  {savedId ? 'Saved' : 'Save chat'}
+                </button>
+              ) : null}
+            </div>
           </div>
         </footer>
       </div>

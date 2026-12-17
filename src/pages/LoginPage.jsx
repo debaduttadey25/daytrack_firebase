@@ -51,17 +51,17 @@ const FEATURES = [
     text: 'Run focus sessions that log straight into your daily score.',
   },
   {
-    icon: 'insights',
+    icon: 'auto_awesome',
     tone: 'tertiary',
-    title: 'Review what worked',
-    text: 'See completion, utilization, and honest end-of-day insights.',
+    title: 'Ask AI about any block',
+    text: 'Get a clear summary of your activity and notes in seconds.',
   },
 ];
 
 const FEATURE_TONES = {
-  primary: 'bg-primary/15 text-primary',
-  secondary: 'bg-secondary/15 text-secondary',
-  tertiary: 'bg-tertiary/15 text-tertiary',
+  primary: 'bg-primary/12 text-primary',
+  secondary: 'bg-secondary/12 text-secondary',
+  tertiary: 'bg-tertiary/12 text-tertiary',
 };
 
 function FieldError({ id, children }) {
@@ -70,6 +70,28 @@ function FieldError({ id, children }) {
     <p id={id} className={FIELD_ERROR} role="alert">
       {children}
     </p>
+  );
+}
+
+function BrandMark({ compact = false }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="dt-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px] bg-gradient-to-br from-primary-container to-secondary-container text-white">
+        <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+          bolt
+        </span>
+      </span>
+      <div className="flex flex-col">
+        <span className="font-display text-[19px] font-bold leading-tight tracking-tight text-on-surface">
+          {APP_NAME}
+        </span>
+        {!compact ? (
+          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-on-surface-variant">
+            {APP_TAGLINE}
+          </span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -194,39 +216,30 @@ export default function LoginPage() {
   const passwordError = errors.password;
 
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-surface font-body text-on-surface antialiased">
+    <div className="dt-app-bg relative flex min-h-screen overflow-hidden bg-surface font-body text-on-surface antialiased">
       {/* Ambient background */}
       <div
-        className="pointer-events-none absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-primary-container/20 blur-3xl"
+        className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-primary-container/20 blur-[120px]"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -bottom-40 -right-24 h-[30rem] w-[30rem] rounded-full bg-secondary-container/20 blur-3xl"
+        className="pointer-events-none absolute -bottom-48 -right-32 h-[36rem] w-[36rem] rounded-full bg-secondary-container/20 blur-[130px]"
         aria-hidden="true"
       />
-      <div className="dt-grid-bg pointer-events-none absolute inset-0 opacity-30" aria-hidden="true" />
+      <div className="dt-grid-bg pointer-events-none absolute inset-0 opacity-50" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+      <div className="relative z-10 mx-auto grid w-full max-w-[1480px] flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         {/* Brand & product narrative */}
-        <section className="hidden flex-col justify-between gap-10 p-10 lg:flex xl:p-14">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded bg-primary-container text-on-primary-container">
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                bolt
-              </span>
-            </span>
-            <div className="flex flex-col">
-              <span className="font-headline text-title-lg leading-tight text-on-surface">
-                {APP_NAME}
-              </span>
-              <span className="font-label text-label-sm text-on-surface-variant">{APP_TAGLINE}</span>
-            </div>
-          </div>
+        <section className="hidden flex-col justify-between gap-10 px-10 py-10 lg:flex xl:px-14 xl:py-12">
+          <BrandMark />
 
-          <div className="flex max-w-xl flex-col gap-8">
+          <div className="flex max-w-xl flex-col gap-7">
             <div className="flex flex-col gap-4">
-              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low/80 px-3 py-1 font-label text-label-sm text-on-surface-variant backdrop-blur">
-                <span className="h-1.5 w-1.5 rounded-full bg-tertiary" aria-hidden="true" />
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low/70 px-3 py-1.5 text-[11px] font-medium tracking-wide text-on-surface-variant backdrop-blur">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-tertiary" />
+                </span>
                 Your day, engineered
               </span>
               <h1 className="font-display text-display-lg text-on-surface">
@@ -241,20 +254,23 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3">
               {FEATURES.map((feature) => (
-                <li key={feature.title} className="flex items-start gap-3.5">
+                <li
+                  key={feature.title}
+                  className="flex items-start gap-3.5 rounded-xl border border-outline-variant/70 bg-surface-container-low/50 p-3 backdrop-blur-sm"
+                >
                   <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                       FEATURE_TONES[feature.tone]
                     }`}
                     aria-hidden="true"
                   >
-                    <span className="material-symbols-outlined text-[20px]">{feature.icon}</span>
+                    <span className="material-symbols-outlined text-[19px]">{feature.icon}</span>
                   </span>
                   <span className="flex flex-col gap-0.5">
                     <span className="font-title text-title-md text-on-surface">{feature.title}</span>
-                    <span className="font-body text-body-md text-on-surface-variant">
+                    <span className="font-body text-body-sm text-on-surface-variant">
                       {feature.text}
                     </span>
                   </span>
@@ -263,13 +279,13 @@ export default function LoginPage() {
             </ul>
 
             {/* Product preview card */}
-            <div className="max-w-md rounded-lg border border-outline-variant bg-surface-container-low/80 p-5 shadow-2xl backdrop-blur">
+            <div className="dt-card max-w-md rounded-2xl border border-outline-variant bg-surface-container-low/80 p-5 backdrop-blur">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="font-label text-label-md text-on-surface-variant">Example day snapshot</p>
-                  <p className="font-headline text-headline-md text-on-surface">Strong Day · 80%</p>
+                  <p className="mt-0.5 font-headline text-headline-md text-on-surface">Strong Day · 80%</p>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-tertiary/30 bg-tertiary/15 text-tertiary">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-tertiary/25 bg-tertiary/12 text-tertiary">
                   <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                     insights
                   </span>
@@ -278,10 +294,10 @@ export default function LoginPage() {
               <div className="mt-4 grid grid-cols-3 gap-3">
                 {[
                   { label: 'Goals', value: '6 / 8', bar: '75%', tone: 'bg-primary-container' },
-                  { label: 'Focus', value: '4h 20m', bar: '72%', tone: 'bg-tertiary' },
-                  { label: 'Utilization', value: '89%', bar: '89%', tone: 'bg-secondary' },
+                  { label: 'Focus', value: '4h 20m', bar: '72%', tone: 'bg-tertiary-container' },
+                  { label: 'Utilization', value: '89%', bar: '89%', tone: 'bg-secondary-container' },
                 ].map((stat) => (
-                  <div key={stat.label} className="rounded border border-outline-variant bg-surface-container p-3">
+                  <div key={stat.label} className="rounded-xl border border-outline-variant bg-surface-container p-3">
                     <p className="font-label text-label-sm text-on-surface-variant">{stat.label}</p>
                     <p className="mt-1 font-headline text-title-lg tabular-nums text-on-surface">
                       {stat.value}
@@ -299,32 +315,25 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Cloud-synced by design · Your workspace follows your account.
+          <p className="flex items-center gap-2 font-body text-body-sm text-on-surface-variant">
+            <span className="material-symbols-outlined text-[16px] text-tertiary" aria-hidden="true">
+              cloud_done
+            </span>
+            Cloud-synced by design — your workspace follows your account.
           </p>
         </section>
 
         {/* Auth panel */}
         <section className="flex flex-col items-center justify-center px-4 py-8 sm:px-8 lg:px-10">
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded bg-primary-container text-on-primary-container">
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                bolt
-              </span>
-            </span>
-            <div className="flex flex-col">
-              <span className="font-headline text-title-lg leading-tight text-on-surface">
-                {APP_NAME}
-              </span>
-              <span className="font-label text-label-sm text-on-surface-variant">{APP_TAGLINE}</span>
-            </div>
+          <div className="mb-6 lg:hidden">
+            <BrandMark />
           </div>
 
-          <div className="dt-slide-up w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-low p-6 shadow-2xl sm:p-8">
+          <div className="dt-card dt-slide-up w-full max-w-[430px] rounded-2xl border border-outline-variant bg-surface-container-low/95 p-6 backdrop-blur sm:p-8">
             <div
               role="tablist"
               aria-label="Authentication mode"
-              className="grid grid-cols-2 gap-1 rounded border border-outline-variant bg-surface-container p-1"
+              className="dt-segmented grid grid-cols-2 gap-1"
             >
               <button
                 type="button"
@@ -334,9 +343,9 @@ export default function LoginPage() {
                 aria-controls="auth-panel"
                 disabled={submitting}
                 onClick={() => switchMode('signin')}
-                className={`rounded px-3 py-2 font-label text-label-lg transition-colors duration-150 disabled:opacity-60 ${
+                className={`rounded-[9px] px-3 py-2 font-label text-label-lg transition-all duration-150 disabled:opacity-60 ${
                   isSignIn
-                    ? 'bg-surface-container-high font-semibold text-primary shadow-sm'
+                    ? 'dt-segmented-active font-semibold text-on-surface'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -350,9 +359,9 @@ export default function LoginPage() {
                 aria-controls="auth-panel"
                 disabled={submitting}
                 onClick={() => switchMode('signup')}
-                className={`rounded px-3 py-2 font-label text-label-lg transition-colors duration-150 disabled:opacity-60 ${
+                className={`rounded-[9px] px-3 py-2 font-label text-label-lg transition-all duration-150 disabled:opacity-60 ${
                   !isSignIn
-                    ? 'bg-surface-container-high font-semibold text-primary shadow-sm'
+                    ? 'dt-segmented-active font-semibold text-on-surface'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -372,13 +381,13 @@ export default function LoginPage() {
             </div>
 
             {isSignIn ? (
-              <div className="mt-5 rounded border border-primary/25 bg-primary/10 p-3.5">
+              <div className="mt-5 rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 to-secondary/[0.04] p-3.5">
                 <div className="flex items-start gap-2.5">
-                  <span className="material-symbols-outlined mt-0.5 text-[18px] text-primary" aria-hidden="true">
-                    info
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary" aria-hidden="true">
+                    <span className="material-symbols-outlined text-[18px]">bolt</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-label text-label-md text-on-surface">Explore the demo workspace</p>
+                    <p className="font-label text-label-md font-semibold text-on-surface">Explore the demo workspace</p>
                     <p className="mt-1 break-all font-mono text-[11px] leading-4 text-on-surface-variant">
                       {DEMO_ACCOUNT.email} · {DEMO_ACCOUNT.password}
                     </p>
@@ -386,10 +395,10 @@ export default function LoginPage() {
                       type="button"
                       onClick={handleDemoLogin}
                       disabled={submitting}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-primary/40 bg-surface-container-low px-3 py-1.5 font-label text-label-md font-semibold text-primary transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-60"
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-surface-container-low/80 px-3 py-1.5 font-label text-label-md font-semibold text-primary transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        bolt
+                        arrow_forward
                       </span>
                       Continue with demo
                     </button>
@@ -409,7 +418,7 @@ export default function LoginPage() {
               {formError ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded border border-error/30 bg-error/10 px-3 py-2.5 font-body text-body-sm text-error"
+                  className="flex items-start gap-2.5 rounded-xl border border-error/25 bg-error/10 px-3 py-2.5 font-body text-body-sm text-error"
                 >
                   <span className="material-symbols-outlined mt-0.5 text-[18px]" aria-hidden="true">
                     error
@@ -425,7 +434,7 @@ export default function LoginPage() {
                   </label>
                   <div className="relative">
                     <span
-                      className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
+                      className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
                       aria-hidden="true"
                     >
                       person
@@ -453,7 +462,7 @@ export default function LoginPage() {
                 </label>
                 <div className="relative">
                   <span
-                    className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
+                    className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
                     aria-hidden="true"
                   >
                     mail
@@ -482,7 +491,7 @@ export default function LoginPage() {
                 </label>
                 <div className="relative">
                   <span
-                    className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
+                    className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
                     aria-hidden="true"
                   >
                     lock
@@ -509,7 +518,7 @@ export default function LoginPage() {
                     onClick={() => setShowPassword((visible) => !visible)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showPassword}
-                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
                   >
                     <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                       {showPassword ? 'visibility_off' : 'visibility'}
@@ -552,7 +561,7 @@ export default function LoginPage() {
                   </label>
                   <div className="relative">
                     <span
-                      className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
+                      className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant"
                       aria-hidden="true"
                     >
                       lock_reset
@@ -573,7 +582,7 @@ export default function LoginPage() {
                       onClick={() => setShowConfirm((visible) => !visible)}
                       aria-label={showConfirm ? 'Hide password confirmation' : 'Show password confirmation'}
                       aria-pressed={showConfirm}
-                      className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                      className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
                     >
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                         {showConfirm ? 'visibility_off' : 'visibility'}
@@ -613,7 +622,7 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <div className="mt-5 flex items-start gap-2 border-t border-outline-variant pt-4 font-body text-body-sm text-on-surface-variant">
+            <div className="mt-5 flex items-start gap-2.5 border-t border-outline-variant pt-4 font-body text-body-sm text-on-surface-variant">
               <span className="material-symbols-outlined mt-0.5 text-[16px] text-tertiary" aria-hidden="true">
                 shield
               </span>

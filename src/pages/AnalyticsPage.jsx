@@ -15,13 +15,14 @@ import {
   YAxis,
 } from 'recharts';
 import EmptyState from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
 import { useAppData } from '../context/data-context';
 import { clamp, formatDuration } from '../lib/dateUtils';
 import {
   getAnalyticsSummary,
   getCategoryBreakdown,
 } from '../lib/metrics';
-import { CARD, TONE_BUBBLE, TONE_TEXT } from '../lib/ui';
+import { CARD, CARD_INTERACTIVE, TILE, TONE_BUBBLE, TONE_TEXT } from '../lib/ui';
 
 const RANGES = [
   { days: 7, label: '7 days' },
@@ -59,19 +60,21 @@ const AXIS_TICK = { fill: 'var(--dt-on-surface-variant)', fontSize: 11 };
 
 function KpiTile({ icon, tone, label, value, hint }) {
   return (
-    <article className={`${CARD} flex flex-col gap-2 p-4`}>
+    <article className={`${CARD_INTERACTIVE} flex flex-col gap-3 p-4`}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-label text-label-md text-on-surface-variant">{label}</span>
         <span
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded ${
+          className={`dt-icon-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
             TONE_BUBBLE[tone] || TONE_BUBBLE.primary
           }`}
           aria-hidden="true"
         >
-          <span className="material-symbols-outlined text-[18px]">{icon}</span>
+          <span className="material-symbols-outlined text-[17px]">{icon}</span>
         </span>
       </div>
-      <p className="font-headline text-headline-md tabular-nums text-on-surface">{value}</p>
+      <p className="font-display text-[26px] font-bold leading-none tracking-tight tabular-nums text-on-surface">
+        {value}
+      </p>
       <p className="font-body text-body-sm tabular-nums text-on-surface-variant">{hint}</p>
     </article>
   );
@@ -136,39 +139,38 @@ export default function AnalyticsPage() {
 
   return (
     <div className="dt-fade-in flex flex-col gap-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-headline text-headline-md text-on-surface">Analytics</h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Trends across the last {rangeLabel}. Spot what is working and protect it.
-          </p>
-        </div>
-        <div
-          role="tablist"
-          aria-label="Analytics date range"
-          className="flex gap-1 rounded border border-outline-variant bg-surface-container p-1"
-        >
-          {RANGES.map((range) => {
-            const active = rangeDays === range.days;
-            return (
-              <button
-                key={range.days}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setRangeDays(range.days)}
-                className={`rounded px-3 py-1.5 font-label text-label-md transition-colors duration-150 ${
-                  active
-                    ? 'bg-surface-container-high font-semibold text-primary'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                {range.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <PageHeader
+        eyebrow="Trends"
+        title="Analytics"
+        description={`Trends across the last ${rangeLabel}. Spot what is working and protect it.`}
+        actions={
+          <div
+            role="tablist"
+            aria-label="Analytics date range"
+            className="dt-segmented flex gap-1"
+          >
+            {RANGES.map((range) => {
+              const active = rangeDays === range.days;
+              return (
+                <button
+                  key={range.days}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setRangeDays(range.days)}
+                  className={`rounded-[9px] px-3.5 py-2 font-label text-label-md transition-all duration-150 ${
+                    active
+                      ? 'dt-segmented-active font-semibold text-primary'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {range.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
       {!summary.hasData ? (
         <div
@@ -176,10 +178,10 @@ export default function AnalyticsPage() {
           className={`${CARD} flex items-start gap-3 p-4`}
         >
           <span
-            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded bg-primary/15 text-primary"
+            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/15 text-primary"
             aria-hidden="true"
           >
-            <span className="material-symbols-outlined text-[18px]">insights</span>
+            <span className="material-symbols-outlined text-[19px]">insights</span>
           </span>
           <p className="font-body text-body-sm text-on-surface-variant">
             No tracked activity yet in the last {rangeLabel}. Add goals, time blocks, or focus
@@ -463,11 +465,11 @@ export default function AnalyticsPage() {
                 </div>
               </div>
 
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-1.5">
                 {categoryData.map((item, index) => (
                   <li
                     key={item.category}
-                    className="flex items-center justify-between gap-3 rounded border border-outline-variant bg-surface-container px-3 py-2"
+                    className={`${TILE} flex items-center justify-between gap-3 px-3 py-2`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span
@@ -500,13 +502,13 @@ export default function AnalyticsPage() {
             </span>
           }
         >
-          <div className="max-h-[28rem] overflow-auto rounded border border-outline-variant">
+          <div className="max-h-[28rem] overflow-auto rounded-[14px] border border-outline-variant/80">
             <table className="w-full min-w-[560px] border-collapse text-left">
               <caption className="sr-only">
                 Daily goal completion, productivity score, focus minutes, and productive time for the
                 last {rangeLabel}
               </caption>
-              <thead className="sticky top-0 z-10 bg-surface-container">
+              <thead className="sticky top-0 z-10 bg-surface-container-high">
                 <tr>
                   {['Date', 'Completion', 'Score', 'Focus', 'Productive'].map((heading) => (
                     <th

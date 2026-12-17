@@ -14,7 +14,7 @@ export default function Avatar({ name = 'DayTrack User', size = 'md', className 
       aria-label={name}
       title={name}
       className={classNames(
-        'inline-flex shrink-0 select-none items-center justify-center rounded-full border border-outline-variant/60 bg-gradient-to-br from-primary-container to-secondary-container font-label font-semibold tracking-wide text-on-secondary-container',
+        'dt-icon-tile inline-flex shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-br from-primary-container to-secondary-container font-label font-semibold tracking-wide text-white ring-2 ring-surface-container-lowest',
         SIZES[size] || SIZES.md,
         className,
       )}

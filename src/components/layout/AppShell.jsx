@@ -23,7 +23,7 @@ function MobileDrawer({ onClose }) {
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
       <div
-        className="dt-fade-in absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="dt-fade-in absolute inset-0 bg-black/65 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -31,13 +31,13 @@ function MobileDrawer({ onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label="Navigation menu"
-        className="dt-slide-up absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col justify-between overflow-y-auto border-r border-outline-variant bg-surface-container-lowest p-4 shadow-2xl"
+        className="dt-sidebar dt-slide-up absolute inset-y-0 left-0 flex w-[280px] max-w-[86vw] flex-col justify-between overflow-y-auto border-r border-outline-variant/80 p-4 shadow-2xl"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close navigation menu"
-          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
             close
@@ -84,12 +84,12 @@ function ShellLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-surface font-body text-on-surface antialiased">
+    <div className="dt-app-bg flex min-h-screen bg-surface font-body text-on-surface antialiased">
       {sidebarOpen ? (
         <aside
           id="app-sidebar"
           aria-label="Sidebar"
-          className="dt-fade-in hidden w-64 shrink-0 flex-col justify-between border-r border-outline-variant bg-surface-container-lowest p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto"
+          className="dt-sidebar dt-fade-in hidden w-[264px] shrink-0 flex-col justify-between border-r border-outline-variant/70 p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto"
         >
           <SidebarContent onCollapse={toggleSidebar} />
         </aside>
@@ -105,7 +105,7 @@ function ShellLayout() {
           onOpenSearch={() => setSearchOpen(true)}
         />
         <main className="flex-1">
-          <div className="mx-auto w-full max-w-[1440px] p-4 pb-24 sm:p-6">
+          <div className="mx-auto w-full max-w-[1480px] px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-7">
             <Suspense
               fallback={
                 <div
@@ -113,7 +113,10 @@ function ShellLayout() {
                   aria-live="polite"
                   className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-on-surface-variant"
                 >
-                  <span className="material-symbols-outlined dt-spin text-[28px] text-primary" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined dt-spin text-[28px] text-primary"
+                    aria-hidden="true"
+                  >
                     progress_activity
                   </span>
                   <span className="font-body text-body-md">Loading workspace…</span>

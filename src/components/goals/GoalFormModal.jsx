@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
+import DatePicker from '../ui/DatePicker';
 import Modal from '../ui/Modal';
 import Select from '../ui/Select';
+import TimePicker from '../ui/TimePicker';
 import {
   DURATION_OPTIONS,
   GOAL_CATEGORIES,
@@ -15,42 +17,6 @@ import {
   INPUT_ERROR,
   LABEL,
 } from '../../lib/ui';
-
-function CalendarIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-[18px] w-[18px]"
-      aria-hidden="true"
-    >
-      <rect x="3" y="4.5" width="14" height="12.5" rx="2.5" />
-      <path d="M3 8.5h14M6.5 2.75v3M13.5 2.75v3" />
-    </svg>
-  );
-}
-
-function ClockIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-[18px] w-[18px]"
-      aria-hidden="true"
-    >
-      <circle cx="10" cy="10" r="7.25" />
-      <path d="M10 5.75V10l2.75 1.75" />
-    </svg>
-  );
-}
 
 function buildDurationChoices(current) {
   const values = new Set(DURATION_OPTIONS);
@@ -127,24 +93,34 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
   const durationChoices = buildDurationChoices(values.durationMin);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} className="max-w-lg">
+    <Modal open onClose={onClose} labelledBy={titleId} className="max-w-xl">
       <form noValidate onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-2rem)] flex-col">
-        <header className="flex items-start justify-between gap-4 border-b border-outline-variant px-6 pb-4 pt-6">
-          <div>
-            <h2 id={titleId} className="font-headline text-title-lg text-on-surface">
-              {isEditing ? 'Edit Goal' : 'Add New Goal'}
-            </h2>
-            <p className="mt-1 font-body text-body-sm text-on-surface-variant">
-              {isEditing
-                ? 'Update the outcome, timing, or context for this goal.'
-                : 'Plan a measurable goal with category, priority, and time block.'}
-            </p>
+        <header className="flex items-start justify-between gap-4 border-b border-outline-variant/80 bg-surface-container-lowest/50 px-6 pb-4 pt-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              className="dt-icon-tile mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-primary/15 text-primary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[21px]">
+                {isEditing ? 'edit' : 'flag'}
+              </span>
+            </span>
+            <div className="min-w-0">
+              <h2 id={titleId} className="font-headline text-title-lg text-on-surface">
+                {isEditing ? 'Edit Goal' : 'Add New Goal'}
+              </h2>
+              <p className="mt-1 font-body text-body-sm text-on-surface-variant">
+                {isEditing
+                  ? 'Update the outcome, timing, or context for this goal.'
+                  : 'Plan a measurable goal with category, priority, and time block.'}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container-high text-on-surface-variant transition-colors hover:text-on-surface"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline-variant/80 bg-surface-container-high/70 text-on-surface-variant transition-colors hover:text-on-surface"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               close
@@ -156,7 +132,7 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
           {formError ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded border border-error/30 bg-error/10 px-3 py-2 font-body text-body-sm text-error"
+              className="flex items-start gap-2 rounded-[12px] border border-error/30 bg-error/10 px-3.5 py-2.5 font-body text-body-sm text-error"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 error
@@ -234,23 +210,13 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
               <label htmlFor={`${formId}-date`} className={LABEL}>
                 Date <span className="text-error">*</span>
               </label>
-              <div className="relative">
-                <input
-                  id={`${formId}-date`}
-                  type="date"
-                  value={values.date}
-                  onChange={(event) => setField('date', event.target.value)}
-                  aria-invalid={Boolean(errors.date)}
-                  aria-describedby={errors.date ? `${formId}-date-error` : undefined}
-                  className={`${INPUT} dt-datetime-input ${errors.date ? INPUT_ERROR : ''}`}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center text-on-surface-variant"
-                >
-                  <CalendarIcon />
-                </span>
-              </div>
+              <DatePicker
+                id={`${formId}-date`}
+                value={values.date}
+                onChange={(value) => setField('date', value)}
+                invalid={Boolean(errors.date)}
+                aria-describedby={errors.date ? `${formId}-date-error` : undefined}
+              />
               {errors.date ? (
                 <p id={`${formId}-date-error`} className={FIELD_ERROR}>
                   {errors.date}
@@ -261,21 +227,11 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
               <label htmlFor={`${formId}-start`} className={LABEL}>
                 Start time
               </label>
-              <div className="relative">
-                <input
-                  id={`${formId}-start`}
-                  type="time"
-                  value={values.startTime}
-                  onChange={(event) => setField('startTime', event.target.value)}
-                  className={`${INPUT} dt-datetime-input`}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center text-on-surface-variant"
-                >
-                  <ClockIcon />
-                </span>
-              </div>
+              <TimePicker
+                id={`${formId}-start`}
+                value={values.startTime}
+                onChange={(value) => setField('startTime', value)}
+              />
             </div>
             <div>
               <label htmlFor={`${formId}-duration`} className={LABEL}>
@@ -316,7 +272,7 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-3 border-t border-outline-variant px-6 py-4">
+        <footer className="flex items-center justify-end gap-3 border-t border-outline-variant/80 bg-surface-container-lowest/40 px-6 py-4">
           <button type="button" onClick={onClose} className={BTN_SECONDARY}>
             Cancel
           </button>
