@@ -1,6 +1,6 @@
 // Firebase bootstrap for DayTrack.
-// The Firebase web config is public by design; override any value with
-// VITE_FIREBASE_* environment variables (see .env.example).
+// Configuration is loaded from Vite environment variables (see .env.example).
+// Never hardcode real keys here — create a local .env file instead.
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import {
@@ -12,16 +12,34 @@ import {
 } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBtHN-y90EsqevaobxGFlmym578H9Tv5yE',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'daytrack-818ef.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'daytrack-818ef',
-  storageBucket:
-    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'daytrack-818ef.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '762110709533',
-  appId:
-    import.meta.env.VITE_FIREBASE_APP_ID || '1:762110709533:web:3616c0f4c7af9e088c5bf4',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-P1Q42T3L3Z',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
+
+const requiredConfig = {
+  VITE_FIREBASE_API_KEY: firebaseConfig.apiKey,
+  VITE_FIREBASE_AUTH_DOMAIN: firebaseConfig.authDomain,
+  VITE_FIREBASE_PROJECT_ID: firebaseConfig.projectId,
+  VITE_FIREBASE_STORAGE_BUCKET: firebaseConfig.storageBucket,
+  VITE_FIREBASE_MESSAGING_SENDER_ID: firebaseConfig.messagingSenderId,
+  VITE_FIREBASE_APP_ID: firebaseConfig.appId,
+};
+
+const missingConfig = Object.entries(requiredConfig)
+  .filter(([, value]) => !value)
+  .map(([name]) => name);
+
+if (missingConfig.length > 0) {
+  throw new Error(
+    `Missing Firebase environment variables: ${missingConfig.join(', ')}. ` +
+      'Copy .env.example to .env and fill in your Firebase web app config.',
+  );
+}
 
 export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);

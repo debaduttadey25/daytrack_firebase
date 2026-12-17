@@ -266,7 +266,7 @@ export default function LoginPage() {
             <div className="max-w-md rounded-lg border border-outline-variant bg-surface-container-low/80 p-5 shadow-2xl backdrop-blur">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-label text-label-md text-on-surface-variant">Today’s snapshot</p>
+                  <p className="font-label text-label-md text-on-surface-variant">Example day snapshot</p>
                   <p className="font-headline text-headline-md text-on-surface">Strong Day · 80%</p>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-full border border-tertiary/30 bg-tertiary/15 text-tertiary">
@@ -292,6 +292,10 @@ export default function LoginPage() {
                   </div>
                 ))}
               </div>
+              <p className="mt-3 font-body text-body-sm text-on-surface-variant">
+                Illustrative preview — your live goals, timetable, focus sessions, and reports load
+                from Firebase after sign-in.
+              </p>
             </div>
           </div>
 

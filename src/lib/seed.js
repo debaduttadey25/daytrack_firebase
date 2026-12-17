@@ -1,8 +1,9 @@
-import { format, subDays } from 'date-fns';
+import { subDays } from 'date-fns';
 import {
   DATA_VERSION,
   DEFAULT_REFLECTION,
   DEFAULT_SETTINGS,
+  BLOCK_CATEGORIES,
 } from './constants';
 import { toDateKey } from './dateUtils';
 
@@ -14,45 +15,228 @@ export const PRODUCTIVE_BLOCK_CATEGORIES = new Set([
   'Admin',
 ]);
 
-const RECENT_DAYS = [
-  // Index 0 = yesterday, index 5 = six days ago
-  { completionRate: 86, score: 74, focusMinutes: 265, plannedMinutes: 420, productiveMinutes: 350 },
-  { completionRate: 60, score: 62, focusMinutes: 120, plannedMinutes: 300, productiveMinutes: 200 },
-  { completionRate: 78, score: 75, focusMinutes: 210, plannedMinutes: 360, productiveMinutes: 300 },
-  { completionRate: 87, score: 83, focusMinutes: 300, plannedMinutes: 420, productiveMinutes: 390 },
-  { completionRate: 82, score: 78, focusMinutes: 240, plannedMinutes: 420, productiveMinutes: 350 },
-  { completionRate: 68, score: 70, focusMinutes: 180, plannedMinutes: 360, productiveMinutes: 280 },
+// Target patterns used only to shape the past-day sample records for the demo
+// account. Real accounts never receive this data; their history is computed
+// from the goals, blocks, and focus sessions stored in their own workspace.
+const SAMPLE_RECENT_DAYS = [
+  { completionRate: 86, focusMinutes: 265, plannedMinutes: 420, productiveMinutes: 350 },
+  { completionRate: 60, focusMinutes: 120, plannedMinutes: 300, productiveMinutes: 200 },
+  { completionRate: 78, focusMinutes: 210, plannedMinutes: 360, productiveMinutes: 300 },
+  { completionRate: 87, focusMinutes: 300, plannedMinutes: 420, productiveMinutes: 390 },
+  { completionRate: 82, focusMinutes: 240, plannedMinutes: 420, productiveMinutes: 350 },
+  { completionRate: 68, focusMinutes: 180, plannedMinutes: 360, productiveMinutes: 280 },
 ];
 
-const OLDER_PATTERN = [
-  [72, 72, 360], [80, 78, 420], [65, 66, 360], [88, 84, 420], [76, 74, 360],
-  [84, 80, 420], [59, 61, 360], [90, 85, 420], [70, 71, 420], [77, 76, 360],
-  [81, 79, 420], [68, 69, 360], [85, 82, 420], [74, 73, 360], [79, 77, 420],
-  [64, 65, 360], [87, 83, 420], [73, 72, 360], [82, 80, 420], [69, 68, 360],
-  [78, 76, 420], [86, 82, 420], [71, 70, 360],
+const SAMPLE_OLDER_PATTERN = [
+  [72, 360],
+  [80, 420],
+  [65, 360],
+  [88, 420],
+  [76, 360],
+  [84, 420],
+  [59, 360],
+  [90, 420],
+  [70, 420],
+  [77, 360],
+  [81, 420],
+  [68, 360],
+  [85, 420],
+  [74, 360],
+  [79, 420],
+  [64, 360],
+  [87, 420],
+  [73, 360],
+  [82, 420],
+  [69, 360],
+  [78, 420],
+  [86, 420],
+  [71, 360],
 ];
 
-function buildHistory(today) {
-  const history = {};
+const SAMPLE_GOALS = [
+  {
+    title: 'Deep Work Sprint',
+    description: 'Focused progress on the top priority for the day.',
+    category: 'Work',
+    priority: 'High',
+    startTime: '08:00',
+    durationMin: 90,
+  },
+  {
+    title: 'Study & Practice',
+    description: 'Review notes and work through practice problems.',
+    category: 'Study',
+    priority: 'Medium',
+    startTime: '11:00',
+    durationMin: 60,
+  },
+  {
+    title: 'Inbox & Follow-ups',
+    description: 'Clear messages and label anything that needs action.',
+    category: 'Admin',
+    priority: 'Medium',
+    startTime: '15:00',
+    durationMin: 45,
+  },
+  {
+    title: 'Movement & Recovery',
+    description: 'A short walk and mobility routine to reset energy.',
+    category: 'Health',
+    priority: 'Low',
+    startTime: '17:30',
+    durationMin: 30,
+  },
+];
 
-  for (let daysAgo = 1; daysAgo <= 29; daysAgo += 1) {
-    const key = toDateKey(subDays(today, daysAgo));
+const SAMPLE_BLOCKS = [
+  { title: 'Deep Work', category: 'Deep Work', startTime: '08:00' },
+  { title: 'Study Session', category: 'Study', startTime: '11:00' },
+  { title: 'Work & Admin', category: 'Work', startTime: '15:00' },
+];
 
-    if (daysAgo <= RECENT_DAYS.length) {
-      history[key] = { ...RECENT_DAYS[daysAgo - 1] };
-      continue;
-    }
-
-    const [completionRate, score, plannedMinutes] = OLDER_PATTERN[(daysAgo - 7) % OLDER_PATTERN.length];
-    const variation = (daysAgo * 13) % 17;
-    const focusMinutes = Math.round(plannedMinutes * (0.48 + variation / 100));
-    const productiveMinutes = Math.round(plannedMinutes * (0.62 + ((daysAgo * 7) % 24) / 100));
-    history[key] = { completionRate, score, focusMinutes, plannedMinutes, productiveMinutes };
-  }
-
-  return history;
+function atDate(date, hours, minutes = 0) {
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    hours,
+    minutes,
+    0,
+    0,
+  ).toISOString();
 }
 
+function distributeMinutes(totalMinutes, weights) {
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  const rounded = Math.max(60, Math.round(totalMinutes / 15) * 15);
+  const values = weights.map((weight) =>
+    Math.max(15, Math.round(((rounded * weight) / totalWeight) / 15) * 15),
+  );
+  const difference = rounded - values.reduce((sum, value) => sum + value, 0);
+  values[values.length - 1] = Math.max(15, values[values.length - 1] + difference);
+  return values;
+}
+
+function buildSamplePastDays(now) {
+  const goals = [];
+  const blocks = [];
+  const focusSessions = [];
+
+  for (let daysAgo = 1; daysAgo <= 29; daysAgo += 1) {
+    const date = subDays(now, daysAgo);
+    const dateKey = toDateKey(date);
+
+    let pattern;
+    if (daysAgo <= SAMPLE_RECENT_DAYS.length) {
+      pattern = SAMPLE_RECENT_DAYS[daysAgo - 1];
+    } else {
+      const [completionRate, plannedMinutes] =
+        SAMPLE_OLDER_PATTERN[(daysAgo - 7) % SAMPLE_OLDER_PATTERN.length];
+      const variation = (daysAgo * 13) % 17;
+      pattern = {
+        completionRate,
+        plannedMinutes,
+        focusMinutes: Math.round(plannedMinutes * (0.48 + variation / 100)),
+        productiveMinutes: Math.round(
+          plannedMinutes * (0.62 + ((daysAgo * 7) % 24) / 100),
+        ),
+      };
+    }
+
+    const totalGoals = 4;
+    const completedGoals = Math.max(
+      0,
+      Math.min(totalGoals, Math.round((pattern.completionRate / 100) * totalGoals)),
+    );
+
+    SAMPLE_GOALS.forEach((template, index) => {
+      const completed = index < completedGoals;
+      goals.push({
+        id: `sample-goal-${dateKey}-${index + 1}`,
+        ...template,
+        date: dateKey,
+        notes: '',
+        completed,
+        completedAt: completed ? atDate(date, 8 + index * 2, 30) : null,
+        createdAt: atDate(date, 6, 15 + index * 5),
+      });
+    });
+
+    const blockDurations = distributeMinutes(
+      Math.min(pattern.plannedMinutes, 480),
+      [0.4, 0.35, 0.25],
+    );
+    const productiveTotal = Math.min(pattern.productiveMinutes, pattern.plannedMinutes);
+    let assignedActual = 0;
+
+    SAMPLE_BLOCKS.forEach((template, index) => {
+      const durationMin = blockDurations[index];
+      const isLast = index === SAMPLE_BLOCKS.length - 1;
+      const proportional = Math.round(
+        (productiveTotal * durationMin) / Math.max(1, pattern.plannedMinutes),
+      );
+      const actualMin = isLast
+        ? Math.max(0, Math.min(durationMin, productiveTotal - assignedActual))
+        : Math.max(0, Math.min(durationMin, proportional));
+      assignedActual += actualMin;
+
+      blocks.push({
+        id: `sample-block-${dateKey}-${index + 1}`,
+        title: template.title,
+        category: BLOCK_CATEGORIES.includes(template.category)
+          ? template.category
+          : 'Deep Work',
+        date: dateKey,
+        startTime: template.startTime,
+        durationMin,
+        status: 'completed',
+        actualMin,
+        notes: '',
+        createdAt: atDate(date, 6, 30 + index * 5),
+      });
+    });
+
+    const firstSession = Math.round(pattern.focusMinutes * 0.55);
+    const secondSession = Math.max(0, pattern.focusMinutes - firstSession);
+    const sessionMinutes = [firstSession, secondSession].filter((minutes) => minutes > 0);
+    const sessionCategories = ['Deep Work', 'Study'];
+
+    sessionMinutes.forEach((minutes, index) => {
+      focusSessions.push({
+        id: `sample-focus-${dateKey}-${index + 1}`,
+        date: dateKey,
+        label: index === 0 ? 'Morning deep work' : 'Afternoon study block',
+        category: sessionCategories[index] || 'Deep Work',
+        minutes,
+        goalId: null,
+        completedAt: atDate(date, index === 0 ? 10 : 16, index === 0 ? 15 : 20),
+      });
+    });
+  }
+
+  return { goals, blocks, focusSessions };
+}
+
+/** A clean, empty workspace for a newly registered user. */
+export function createEmptyData(now = new Date()) {
+  return {
+    version: DATA_VERSION,
+    goals: [],
+    blocks: [],
+    focusSessions: [],
+    reflections: {},
+    history: {},
+    settings: { ...DEFAULT_SETTINGS },
+    readNotificationIds: [],
+    meta: {
+      createdAt: now.toISOString(),
+      seedDate: toDateKey(now),
+      sample: false,
+    },
+  };
+}
+
+/** Sample workspace for the shared demo account only. */
 export function createSeedData(now = new Date()) {
   const today = toDateKey(now);
   const year = now.getFullYear();
@@ -339,11 +523,13 @@ export function createSeedData(now = new Date()) {
     },
   ];
 
+  const pastDays = buildSamplePastDays(now);
+
   return {
     version: DATA_VERSION,
-    goals,
-    blocks,
-    focusSessions,
+    goals: [...goals, ...pastDays.goals],
+    blocks: [...blocks, ...pastDays.blocks],
+    focusSessions: [...focusSessions, ...pastDays.focusSessions],
     reflections: {
       [today]: {
         ...DEFAULT_REFLECTION,
@@ -356,21 +542,13 @@ export function createSeedData(now = new Date()) {
         updatedAt: at(16, 45),
       },
     },
-    history: buildHistory(now),
+    history: {},
     settings: { ...DEFAULT_SETTINGS },
     readNotificationIds: [],
     meta: {
       createdAt: now.toISOString(),
       seedDate: today,
+      sample: true,
     },
   };
-}
-
-/** Return a seeded history entry for a date if available (used by analytics). */
-export function getSeedHistoryPreview(now = new Date()) {
-  return buildHistory(now);
-}
-
-export function formatHistoryDate(date) {
-  return format(date, 'yyyy-MM-dd');
 }

@@ -9,6 +9,10 @@ export const DEMO_ACCOUNT = Object.freeze({
   password: 'daytrack123',
 });
 
+export function isDemoAccountEmail(email) {
+  return String(email || '').trim().toLowerCase() === DEMO_ACCOUNT.email.toLowerCase();
+}
+
 export const PRIORITIES = ['High', 'Medium', 'Low'];
 
 export const GOAL_CATEGORIES = [

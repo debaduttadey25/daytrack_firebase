@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import EmptyState from '../components/ui/EmptyState';
 import ProgressRing from '../components/ui/ProgressRing';
+import Select from '../components/ui/Select';
 import { useAppData } from '../context/data-context';
 import { useTimer } from '../context/timer-context';
 import {
@@ -69,6 +70,26 @@ export default function FocusPage() {
     const others = data.goals.filter((goal) => goal.date !== todayKey);
     return { todays, others };
   }, [data.goals, todayKey]);
+
+  const goalSelectOptions = useMemo(() => {
+    const groups = [{ value: '', label: 'No linked goal' }];
+    if (goalOptions.todays.length > 0) {
+      groups.push({
+        label: 'Today',
+        options: goalOptions.todays.map((goal) => ({ value: goal.id, label: goal.title })),
+      });
+    }
+    if (goalOptions.others.length > 0) {
+      groups.push({
+        label: 'Other days',
+        options: goalOptions.others.map((goal) => ({
+          value: goal.id,
+          label: `${goal.title} · ${formatShortDate(goal.date)}`,
+        })),
+      });
+    }
+    return groups;
+  }, [goalOptions]);
 
   const isFocus = timer.mode === 'focus';
   const ringColor = isFocus ? 'var(--dt-primary-container)' : 'var(--dt-tertiary)';
@@ -320,51 +341,29 @@ export default function FocusPage() {
                   <label htmlFor="timer-category" className={LABEL}>
                     Category
                   </label>
-                  <select
+                  <Select
                     id="timer-category"
                     disabled={timer.running}
                     value={timer.category}
-                    onChange={(event) => timer.updateDetails({ category: event.target.value })}
-                    className={`${INPUT} disabled:opacity-60`}
-                  >
-                    {BLOCK_CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => timer.updateDetails({ category: value })}
+                    options={BLOCK_CATEGORIES.map((category) => ({
+                      value: category,
+                      label: category,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label htmlFor="timer-goal" className={LABEL}>
                     Link to goal
                   </label>
-                  <select
+                  <Select
                     id="timer-goal"
                     disabled={timer.running}
-                    value={timer.goalId}
-                    onChange={(event) => timer.updateDetails({ goalId: event.target.value })}
-                    className={`${INPUT} disabled:opacity-60`}
-                  >
-                    <option value="">No linked goal</option>
-                    {goalOptions.todays.length > 0 ? (
-                      <optgroup label="Today">
-                        {goalOptions.todays.map((goal) => (
-                          <option key={goal.id} value={goal.id}>
-                            {goal.title}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null}
-                    {goalOptions.others.length > 0 ? (
-                      <optgroup label="Other days">
-                        {goalOptions.others.map((goal) => (
-                          <option key={goal.id} value={goal.id}>
-                            {goal.title} · {formatShortDate(goal.date)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null}
-                  </select>
+                    value={timer.goalId ?? ''}
+                    onChange={(value) => timer.updateDetails({ goalId: value })}
+                    options={goalSelectOptions}
+                    placeholder="No linked goal"
+                  />
                 </div>
               </div>
               <p className="font-body text-body-sm text-on-surface-variant">

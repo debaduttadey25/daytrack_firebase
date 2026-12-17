@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import BlockFormModal from '../components/timetable/BlockFormModal';
@@ -8,6 +8,7 @@ import {
   DAY_START_MIN,
 } from '../lib/constants';
 import {
+  clamp,
   formatBlockLength,
   formatDuration,
   formatTime12,
@@ -27,6 +28,10 @@ import {
   CARD,
 } from '../lib/ui';
 
+const HOUR_HEIGHT = 80;
+const PX_PER_MIN = HOUR_HEIGHT / 60;
+const TOTAL_HEIGHT = (DAY_END_MIN - DAY_START_MIN) * PX_PER_MIN;
+const SNAP_MIN = 15;
 const HOURS = Array.from({ length: 19 }, (_, index) => DAY_START_MIN + index * 60);
 
 const LEGEND = [
@@ -45,19 +50,90 @@ function useCurrentTime(intervalMs = 30_000) {
   return now;
 }
 
-function BlockCard({ block, dragging, onDragStart, onDragEnd, onToggle, onEdit, onDelete }) {
+/**
+ * Converts blocks into pixel positions on the timeline. Blocks get a full
+ * height proportional to their duration, and overlapping blocks (if any)
+ * are laid out side-by-side in lanes.
+ */
+function layoutDayBlocks(blocks) {
+  const layout = new Map();
+
+  const items = blocks
+    .map((block) => {
+      const rawStart = timeToMinutes(block.startTime);
+      const duration = Math.max(15, Number(block.durationMin) || 60);
+      const start = clamp(rawStart, DAY_START_MIN, DAY_END_MIN);
+      const end = clamp(start + duration, DAY_START_MIN, DAY_END_MIN);
+      return { block, start, end: Math.max(end, start + 1), lane: 0 };
+    })
+    .filter((item) => item.end > item.start)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  let cluster = [];
+  let clusterEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+
+    const laneEnds = [];
+    for (const item of cluster) {
+      let lane = laneEnds.findIndex((laneEnd) => laneEnd <= item.start);
+      if (lane === -1) {
+        lane = laneEnds.length;
+        laneEnds.push(item.end);
+      } else {
+        laneEnds[lane] = item.end;
+      }
+      item.lane = lane;
+    }
+
+    const laneCount = Math.max(1, laneEnds.length);
+    for (const item of cluster) {
+      layout.set(item.block.id, {
+        top: (item.start - DAY_START_MIN) * PX_PER_MIN,
+        height: (item.end - item.start) * PX_PER_MIN,
+        left: (item.lane / laneCount) * 100,
+        width: 100 / laneCount,
+      });
+    }
+
+    cluster = [];
+    clusterEnd = -1;
+  };
+
+  for (const item of items) {
+    if (cluster.length === 0 || item.start < clusterEnd) {
+      cluster.push(item);
+      clusterEnd = Math.max(clusterEnd, item.end);
+    } else {
+      flushCluster();
+      cluster.push(item);
+      clusterEnd = item.end;
+    }
+  }
+  flushCluster();
+
+  return layout;
+}
+
+function BlockCard({ block, layout, dragging, onDragStart, onDragEnd, onToggle, onEdit, onDelete }) {
   const style = BLOCK_STATUS_STYLES[block.status] || BLOCK_STATUS_STYLES.upcoming;
   const endTime = getBlockEndTime(block);
   const actual = getBlockActual(block);
 
+  const cardHeight = Math.max(layout.height - 4, 14);
+  const density = cardHeight < 30 ? 'xs' : cardHeight < 64 ? 'sm' : 'md';
+  const isXs = density === 'xs';
+  const isSm = density === 'sm';
+
   const toggleClass =
     block.status === 'completed'
-      ? 'bg-tertiary text-on-tertiary'
+      ? 'border-transparent bg-tertiary text-on-tertiary'
       : block.status === 'missed'
-        ? 'text-error'
+        ? 'border-error bg-error/10 text-error'
         : block.status === 'in-progress'
-          ? 'border-2 border-primary bg-transparent text-primary'
-          : 'border-2 border-outline bg-transparent';
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'border-outline bg-transparent text-on-surface-variant';
 
   let timeSuffix = '';
   if (block.status === 'completed' || block.status === 'in-progress') {
@@ -66,77 +142,143 @@ function BlockCard({ block, dragging, onDragStart, onDragEnd, onToggle, onEdit, 
     timeSuffix = ' · Missed';
   }
 
+  const metaText = `${formatTime12(block.startTime)} – ${formatTime12(endTime)} (${formatBlockLength(block.durationMin)}) · ${block.category}${timeSuffix}`;
+
+  const toggleButton = (
+    <button
+      type="button"
+      draggable={false}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle(block.id);
+      }}
+      aria-label={
+        block.status === 'completed'
+          ? `Mark ${block.title} as not complete`
+          : `Mark ${block.title} as complete`
+      }
+      title={block.status === 'completed' ? 'Reopen block' : 'Mark block complete'}
+      className={`toggle-block-btn flex shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${
+        isXs ? 'h-3.5 w-3.5' : isSm ? 'h-4 w-4' : 'mt-0.5 h-5 w-5'
+      } ${toggleClass}`}
+    >
+      {block.status === 'completed' ? (
+        <span
+          className={`material-symbols-outlined ${isXs ? 'text-[9px]' : isSm ? 'text-[12px]' : 'text-[14px]'}`}
+          aria-hidden="true"
+        >
+          check
+        </span>
+      ) : block.status === 'missed' ? (
+        <span
+          className={`material-symbols-outlined ${isXs ? 'text-[10px]' : isSm ? 'text-[14px]' : 'text-[18px]'}`}
+          aria-hidden="true"
+        >
+          error
+        </span>
+      ) : null}
+    </button>
+  );
+
+  const buttonSize = isXs ? 'h-4 w-4' : isSm ? 'h-6 w-6' : 'h-7 w-7';
+  const iconSize = isXs ? 'text-[11px]' : isSm ? 'text-[15px]' : 'text-[16px]';
+
+  const actionButtons = (
+    <>
+      <button
+        type="button"
+        draggable={false}
+        onClick={(event) => {
+          event.stopPropagation();
+          onEdit(block);
+        }}
+        aria-label={`Edit block: ${block.title}`}
+        title="Edit block"
+        className={`edit-block-btn flex shrink-0 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface ${buttonSize}`}
+      >
+        <span className={`material-symbols-outlined ${iconSize}`} aria-hidden="true">
+          edit
+        </span>
+      </button>
+      <button
+        type="button"
+        draggable={false}
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(block);
+        }}
+        aria-label={`Delete block: ${block.title}`}
+        title="Delete block"
+        className={`delete-block-btn flex shrink-0 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-error-container hover:text-on-error-container ${buttonSize}`}
+      >
+        <span className={`material-symbols-outlined ${iconSize}`} aria-hidden="true">
+          delete
+        </span>
+      </button>
+    </>
+  );
+
   return (
     <div
       draggable
       onDragStart={(event) => onDragStart(event, block)}
       onDragEnd={onDragEnd}
-      className={`time-block flex cursor-grab flex-wrap items-center justify-between gap-3 rounded border p-3.5 transition-[opacity,box-shadow] duration-150 active:cursor-grabbing ${style.card} ${
-        dragging ? 'opacity-50 shadow-inner' : ''
+      onClick={(event) => event.stopPropagation()}
+      style={{
+        top: layout.top + 2,
+        height: cardHeight,
+        left: `calc(${layout.left}% + 2px)`,
+        width: `calc(${layout.width}% - 4px)`,
+      }}
+      className={`time-block absolute z-10 cursor-grab overflow-hidden rounded-lg border transition-[opacity,box-shadow] duration-150 active:cursor-grabbing ${style.card} ${
+        dragging ? 'opacity-40 shadow-inner' : 'hover:shadow-md'
       }`}
-      title="Drag to reschedule"
+      title={`${block.title} · ${formatTime12(block.startTime)} – ${formatTime12(endTime)} · Drag to reschedule`}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <button
-          type="button"
-          draggable={false}
-          onClick={() => onToggle(block.id)}
-          aria-label={
-            block.status === 'completed'
-              ? `Mark ${block.title} as not complete`
-              : `Mark ${block.title} as complete`
-          }
-          title={block.status === 'completed' ? 'Reopen block' : 'Mark block complete'}
-          className={`toggle-block-btn mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${toggleClass}`}
-        >
-          {block.status === 'completed' ? (
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-              check
-            </span>
-          ) : block.status === 'missed' ? (
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              error
-            </span>
-          ) : null}
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <p className="break-words font-title text-title-md text-on-surface">{block.title}</p>
-          <p className="mt-0.5 break-words font-body text-body-sm tabular-nums text-on-surface-variant">
-            {formatTime12(block.startTime)} – {formatTime12(endTime)} (
-            {formatBlockLength(block.durationMin)}) · {block.category}
-            {timeSuffix}
-          </p>
+      {isXs ? (
+        <div className="flex h-full items-center justify-between gap-1 px-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            {toggleButton}
+            <p className="truncate font-title text-[11px] font-semibold leading-none text-on-surface">
+              {block.title}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">{actionButtons}</div>
         </div>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-        <span className={`${BADGE_BASE} ${style.badge}`}>{style.label}</span>
-        <button
-          type="button"
-          draggable={false}
-          onClick={() => onEdit(block)}
-          aria-label={`Edit block: ${block.title}`}
-          title="Edit block"
-          className="edit-block-btn flex h-7 w-7 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
-        >
-          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-            edit
-          </span>
-        </button>
-        <button
-          type="button"
-          draggable={false}
-          onClick={() => onDelete(block)}
-          aria-label={`Delete block: ${block.title}`}
-          title="Delete block"
-          className="delete-block-btn flex h-7 w-7 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-error-container hover:text-on-error-container"
-        >
-          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-            delete
-          </span>
-        </button>
-      </div>
+      ) : isSm ? (
+        <div className="flex h-full items-center justify-between gap-2 px-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {toggleButton}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-title text-body-md font-semibold leading-tight text-on-surface">
+                {block.title}
+              </p>
+              <p className="truncate font-body text-[11px] leading-[14px] tabular-nums text-on-surface-variant">
+                {metaText}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">{actionButtons}</div>
+        </div>
+      ) : (
+        <div className="flex h-full items-start justify-between gap-3 p-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {toggleButton}
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 break-words font-title text-title-md leading-tight text-on-surface">
+                {block.title}
+              </p>
+              <p className="mt-0.5 line-clamp-2 break-words font-body text-body-sm tabular-nums text-on-surface-variant">
+                {metaText}
+              </p>
+            </div>
+          </div>
+          <div className="flex h-full shrink-0 flex-col items-end justify-between gap-1">
+            <span className={`${BADGE_BASE} ${style.badge}`}>{style.label}</span>
+            <div className="flex items-center gap-0.5">{actionButtons}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -160,17 +302,21 @@ export default function TimetablePage() {
   const [blockModal, setBlockModal] = useState(null);
   const [blockToDelete, setBlockToDelete] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
-  const [dragOverHour, setDragOverHour] = useState(null);
+  const [dragPreviewMinute, setDragPreviewMinute] = useState(null);
+  const timelineRef = useRef(null);
+  const grabOffsetRef = useRef(0);
 
-  const blocksByHour = useMemo(() => {
-    const map = new Map();
-    for (const block of todayBlocks) {
-      const bucket = Math.floor(timeToMinutes(block.startTime) / 60) * 60;
-      if (!map.has(bucket)) map.set(bucket, []);
-      map.get(bucket).push(block);
-    }
-    return map;
-  }, [todayBlocks]);
+  const layoutById = useMemo(() => layoutDayBlocks(todayBlocks), [todayBlocks]);
+
+  const draggingBlock = useMemo(
+    () => (draggingId ? todayBlocks.find((block) => block.id === draggingId) || null : null),
+    [draggingId, todayBlocks],
+  );
+
+  const draggingDuration = Math.max(15, Number(draggingBlock?.durationMin) || 60);
+  const previewTop =
+    dragPreviewMinute === null ? 0 : (dragPreviewMinute - DAY_START_MIN) * PX_PER_MIN;
+  const previewHeight = Math.max(draggingDuration * PX_PER_MIN - 4, 16);
 
   const handleSubmit = (values) => {
     if (blockModal?.block) {
@@ -202,42 +348,60 @@ export default function TimetablePage() {
     setBlockToDelete(null);
   };
 
+  const getDropMinute = (clientY, block) => {
+    const timeline = timelineRef.current;
+    if (!timeline || !block) return null;
+    const rect = timeline.getBoundingClientRect();
+    const duration = Math.max(15, Number(block.durationMin) || 60);
+    const rawMinutes =
+      DAY_START_MIN + (clientY - rect.top - grabOffsetRef.current) / PX_PER_MIN;
+    const snapped = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
+    return clamp(snapped, DAY_START_MIN, Math.max(DAY_START_MIN, DAY_END_MIN - duration));
+  };
+
   const handleDragStart = (event, block) => {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', block.id);
+    const rect = event.currentTarget.getBoundingClientRect();
+    grabOffsetRef.current = event.clientY - rect.top;
     setDraggingId(block.id);
+    setDragPreviewMinute(null);
   };
 
   const handleDragEnd = () => {
     setDraggingId(null);
-    setDragOverHour(null);
+    setDragPreviewMinute(null);
+    grabOffsetRef.current = 0;
   };
 
-  const handleDragOver = (event, hour) => {
-    if (draggingId === null) return;
+  const handleTimelineDragOver = (event) => {
+    if (!draggingId || !draggingBlock) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
-    if (dragOverHour !== hour) setDragOverHour(hour);
-  };
-
-  const handleDragLeave = (event, hour) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setDragOverHour((previous) => (previous === hour ? null : previous));
+    const minute = getDropMinute(event.clientY, draggingBlock);
+    if (minute !== null && minute !== dragPreviewMinute) {
+      setDragPreviewMinute(minute);
     }
   };
 
-  const handleDrop = (event, hour) => {
+  const handleTimelineDragLeave = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setDragPreviewMinute(null);
+    }
+  };
+
+  const handleDrop = (event) => {
     event.preventDefault();
     const id = event.dataTransfer.getData('text/plain') || draggingId;
-    setDragOverHour(null);
-    setDraggingId(null);
-    if (!id) return;
-
     const block = todayBlocks.find((item) => item.id === id);
-    if (!block) return;
+    const minute = block ? getDropMinute(event.clientY, block) : null;
+    setDragPreviewMinute(null);
+    setDraggingId(null);
+    grabOffsetRef.current = 0;
+    if (!block || minute === null) return;
 
-    const targetTime = minutesToTime(hour);
-    if (timeToMinutes(block.startTime) === hour) return;
+    const targetTime = minutesToTime(minute);
+    if (targetTime === block.startTime) return;
 
     try {
       moveBlock(id, targetTime);
@@ -247,6 +411,17 @@ export default function TimetablePage() {
     }
   };
 
+  const handleTimelineClick = (event) => {
+    if (draggingId || !timelineRef.current) return;
+    const rect = timelineRef.current.getBoundingClientRect();
+    const rawMinutes = DAY_START_MIN + (event.clientY - rect.top) / PX_PER_MIN;
+    const snapped = Math.round(rawMinutes / 30) * 30;
+    const startMinute = clamp(snapped, DAY_START_MIN, DAY_END_MIN - 60);
+    setBlockModal({ block: null, startTime: minutesToTime(startMinute) });
+  };
+
+  const nowTop = (currentMinutes - DAY_START_MIN) * PX_PER_MIN;
+
   return (
     <div className="dt-fade-in flex flex-col gap-6">
       <section className="flex flex-wrap items-center justify-between gap-4">
@@ -255,7 +430,7 @@ export default function TimetablePage() {
             Daily Time-Blocking Calendar
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            05:00 AM – 12:00 AM · Drag blocks to reschedule or click to mark completed
+            05:00 AM – 12:00 AM · Drag blocks to reschedule · Click an empty time to add
           </p>
         </div>
 
@@ -287,86 +462,107 @@ export default function TimetablePage() {
       </section>
 
       <section className={`${CARD} overflow-hidden`}>
-        <div id="timetable-rows" className="divide-y divide-outline-variant">
-          {HOURS.map((hour) => {
-            const hourBlocks = blocksByHour.get(hour) || [];
-            const isCurrent = showNow && currentHour === hour;
-            const isDragTarget = dragOverHour === hour;
-            const timeLabel = formatTime12(hour);
-
-            return (
-              <div
-                key={hour}
-                className={`timetable-slot relative flex min-h-[60px] items-stretch ${
-                  isCurrent ? 'bg-primary/5' : ''
-                }`}
-                data-hour={timeLabel}
-              >
-                <div className="flex w-20 shrink-0 items-start justify-end border-r border-outline-variant bg-surface-container-lowest px-2 py-3 sm:w-28 sm:px-3">
+        <div
+          id="timetable-rows"
+          className="relative flex"
+          style={{ height: `${TOTAL_HEIGHT}px` }}
+        >
+          <div className="relative w-20 shrink-0 border-r border-outline-variant bg-surface-container-lowest sm:w-28">
+            {HOURS.map((hour) => {
+              const top = (hour - DAY_START_MIN) * PX_PER_MIN;
+              const isCurrent = showNow && currentHour === hour;
+              return (
+                <div
+                  key={hour}
+                  className="absolute inset-x-0 flex justify-end px-2 sm:px-3"
+                  style={{ top: top + 6 }}
+                >
                   <span
                     className={`font-mono text-mono-md tabular-nums ${
                       isCurrent ? 'font-semibold text-primary' : 'text-on-surface-variant'
                     }`}
                   >
-                    {timeLabel}
+                    {formatTime12(hour)}
                   </span>
                 </div>
+              );
+            })}
+          </div>
 
+          <div
+            ref={timelineRef}
+            className="slot-dropzone relative flex-1"
+            onDragOver={handleTimelineDragOver}
+            onDragLeave={handleTimelineDragLeave}
+            onDrop={handleDrop}
+            onClick={handleTimelineClick}
+          >
+            {HOURS.map((hour) => {
+              const top = (hour - DAY_START_MIN) * PX_PER_MIN;
+              const isCurrent = showNow && currentHour === hour;
+              const timeLabel = formatTime12(hour);
+              return (
                 <div
-                  className={`slot-dropzone flex flex-1 flex-col gap-2 p-2 transition-colors duration-150 ${
-                    isDragTarget ? 'bg-primary/10 ring-1 ring-inset ring-primary/40' : ''
-                  }`}
-                  onDragOver={(event) => handleDragOver(event, hour)}
-                  onDragLeave={(event) => handleDragLeave(event, hour)}
-                  onDrop={(event) => handleDrop(event, hour)}
+                  key={hour}
+                  className={`timetable-slot pointer-events-none absolute inset-x-0 ${
+                    hour === DAY_START_MIN ? '' : 'border-t border-outline-variant/70'
+                  } ${isCurrent ? 'bg-primary/5' : ''}`}
+                  style={{ top, height: HOUR_HEIGHT }}
+                  data-hour={timeLabel}
                 >
-                  {hourBlocks.map((block) => (
-                    <BlockCard
-                      key={block.id}
-                      block={block}
-                      dragging={draggingId === block.id}
-                      onDragStart={handleDragStart}
-                      onDragEnd={handleDragEnd}
-                      onToggle={handleToggle}
-                      onEdit={(item) => setBlockModal({ block: item, startTime: item.startTime })}
-                      onDelete={(item) => setBlockToDelete(item)}
-                    />
-                  ))}
+                  <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-outline-variant/35" />
+                </div>
+              );
+            })}
 
-                  {hourBlocks.length === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBlockModal({ block: null, startTime: minutesToTime(hour) })
-                      }
-                      className="group flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left font-body text-body-sm text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
-                      aria-label={`Add a time block at ${timeLabel}`}
-                    >
-                      <span>Open slot</span>
-                      <span
-                        className="material-symbols-outlined text-[16px] opacity-0 transition-opacity group-hover:opacity-100"
-                        aria-hidden="true"
-                      >
-                        add
-                      </span>
-                    </button>
-                  ) : null}
+            {todayBlocks.map((block) => {
+              const layout = layoutById.get(block.id);
+              if (!layout) return null;
+              return (
+                <BlockCard
+                  key={block.id}
+                  block={block}
+                  layout={layout}
+                  dragging={draggingId === block.id}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onToggle={handleToggle}
+                  onEdit={(item) => setBlockModal({ block: item, startTime: item.startTime })}
+                  onDelete={(item) => setBlockToDelete(item)}
+                />
+              );
+            })}
 
-                  {isCurrent ? (
-                    <div
-                      className="flex items-center gap-2"
-                      aria-label={`Current time ${formatTimeFromDate(now)}`}
-                    >
-                      <span className="rounded-full bg-primary-container px-2 py-0.5 font-mono text-label-sm font-semibold tabular-nums text-on-primary-container">
-                        {formatTimeFromDate(now)} · NOW
-                      </span>
-                      <div className="h-0.5 flex-1 bg-primary-container" />
-                    </div>
-                  ) : null}
+            {showNow ? (
+              <div
+                className="pointer-events-none absolute inset-x-0 z-20"
+                style={{ top: nowTop }}
+                aria-label={`Current time ${formatTimeFromDate(now)}`}
+              >
+                <div className="relative flex items-center">
+                  <span className="absolute -left-1 h-2.5 w-2.5 rounded-full bg-primary-container ring-2 ring-surface-container-lowest" />
+                  <div className="h-0.5 w-full bg-primary-container" />
+                  <span className="absolute left-2 -top-2.5 rounded-full bg-primary-container px-2 py-0.5 font-mono text-label-sm font-semibold tabular-nums text-on-primary-container shadow-sm">
+                    {formatTimeFromDate(now)}
+                  </span>
                 </div>
               </div>
-            );
-          })}
+            ) : null}
+
+            {draggingBlock && dragPreviewMinute !== null ? (
+              <div
+                className="pointer-events-none absolute left-0.5 right-0.5 z-30 flex items-start rounded-lg border-2 border-dashed border-primary bg-primary/15 px-2.5 py-1.5 text-primary shadow-sm"
+                style={{ top: previewTop + 2, height: previewHeight }}
+              >
+                {previewHeight >= 28 ? (
+                  <span className="truncate font-label text-label-md font-semibold">
+                    {formatTime12(dragPreviewMinute)} –{' '}
+                    {formatTime12(dragPreviewMinute + draggingDuration)}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </div>
       </section>
 

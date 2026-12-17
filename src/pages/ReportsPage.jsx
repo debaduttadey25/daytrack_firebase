@@ -167,12 +167,17 @@ function ReflectionForm({ dateKey, initial, onSave }) {
 }
 
 export default function ReportsPage() {
-  const { data, todayKey, today, metrics, saveReflection } = useAppData();
+  const { data, todayKey, today, metrics, saveReflection, generateReport } = useAppData();
 
-  const [generatedAt, setGeneratedAt] = useState(() => new Date());
   const [refreshing, setRefreshing] = useState(false);
 
   const band = getScoreBand(metrics.score);
+  const savedReport =
+    data.meta?.lastReport && data.meta.lastReport.dateKey === todayKey
+      ? data.meta.lastReport
+      : null;
+  const generatedAt = savedReport?.generatedAt ? new Date(savedReport.generatedAt) : null;
+  const hasGeneratedAt = generatedAt && !Number.isNaN(generatedAt.getTime());
   const insights = useMemo(() => buildInsights(metrics), [metrics]);
   const reflection = useMemo(() => getReflection(data, todayKey), [data, todayKey]);
 
@@ -186,11 +191,16 @@ export default function ReportsPage() {
   const maxPlanned = Math.max(1, ...blocks.map((block) => Number(block.durationMin) || 0));
 
   const handleGenerate = () => {
+    if (refreshing) return;
     setRefreshing(true);
-    setGeneratedAt(new Date());
-    // Brief visual confirmation without blocking interaction.
-    window.setTimeout(() => setRefreshing(false), 450);
-    toast.success('Report refreshed with your latest data');
+    try {
+      generateReport();
+      toast.success('Report snapshot saved to Cloud Firestore');
+    } catch (error) {
+      toast.error(error?.message || 'Could not save the report snapshot.');
+    } finally {
+      window.setTimeout(() => setRefreshing(false), 450);
+    }
   };
 
   return (
@@ -204,7 +214,9 @@ export default function ReportsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-body text-body-sm tabular-nums text-on-surface-variant">
-            Generated at {formatTimeFromDate(generatedAt)}
+            {hasGeneratedAt
+              ? `Saved at ${formatTimeFromDate(generatedAt)} · snapshot ${savedReport.score}%`
+              : 'No saved snapshot for today yet'}
           </span>
           <button
             type="button"

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import Modal from '../ui/Modal';
+import Select from '../ui/Select';
 import { BLOCK_CATEGORIES, DURATION_OPTIONS } from '../../lib/constants';
 import {
   formatBlockLength,
@@ -159,41 +160,34 @@ export default function BlockFormModal({
               <label htmlFor={`${formId}-start`} className={LABEL}>
                 Start time <span className="text-error">*</span>
               </label>
-              <select
+              <Select
                 id={`${formId}-start`}
                 value={values.startTime}
-                onChange={(event) => setField('startTime', event.target.value)}
-                aria-invalid={Boolean(errors.time)}
+                onChange={(value) => setField('startTime', value)}
+                invalid={Boolean(errors.time)}
                 aria-describedby={errors.time ? `${formId}-time-error` : undefined}
-                className={`${INPUT} ${errors.time ? INPUT_ERROR : ''}`}
-              >
-                {!START_OPTIONS.includes(values.startTime) ? (
-                  <option value={values.startTime}>{formatTime12(values.startTime)}</option>
-                ) : null}
-                {START_OPTIONS.map((time) => (
-                  <option key={time} value={time}>
-                    {formatTime12(time)}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  ...(!START_OPTIONS.includes(values.startTime)
+                    ? [{ value: values.startTime, label: formatTime12(values.startTime) }]
+                    : []),
+                  ...START_OPTIONS.map((time) => ({ value: time, label: formatTime12(time) })),
+                ]}
+              />
             </div>
             <div>
               <label htmlFor={`${formId}-duration`} className={LABEL}>
                 Duration
               </label>
-              <select
+              <Select
                 id={`${formId}-duration`}
                 value={values.durationMin}
-                onChange={(event) => setField('durationMin', Number(event.target.value))}
-                aria-invalid={Boolean(errors.time)}
-                className={`${INPUT} ${errors.time ? INPUT_ERROR : ''}`}
-              >
-                {durationChoices.map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {formatBlockLength(minutes)} ({formatDuration(minutes)})
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setField('durationMin', Number(value))}
+                invalid={Boolean(errors.time)}
+                options={durationChoices.map((minutes) => ({
+                  value: minutes,
+                  label: `${formatBlockLength(minutes)} (${formatDuration(minutes)})`,
+                }))}
+              />
             </div>
           </div>
 
@@ -211,18 +205,12 @@ export default function BlockFormModal({
             <label htmlFor={`${formId}-category`} className={LABEL}>
               Category
             </label>
-            <select
+            <Select
               id={`${formId}-category`}
               value={values.category}
-              onChange={(event) => setField('category', event.target.value)}
-              className={INPUT}
-            >
-              {BLOCK_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setField('category', value)}
+              options={BLOCK_CATEGORIES.map((category) => ({ value: category, label: category }))}
+            />
           </div>
 
           <div>

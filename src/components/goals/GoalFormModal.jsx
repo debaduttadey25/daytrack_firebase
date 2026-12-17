@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import Modal from '../ui/Modal';
+import Select from '../ui/Select';
 import {
   DURATION_OPTIONS,
   GOAL_CATEGORIES,
@@ -14,6 +15,42 @@ import {
   INPUT_ERROR,
   LABEL,
 } from '../../lib/ui';
+
+function CalendarIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-[18px] w-[18px]"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4.5" width="14" height="12.5" rx="2.5" />
+      <path d="M3 8.5h14M6.5 2.75v3M13.5 2.75v3" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-[18px] w-[18px]"
+      aria-hidden="true"
+    >
+      <circle cx="10" cy="10" r="7.25" />
+      <path d="M10 5.75V10l2.75 1.75" />
+    </svg>
+  );
+}
 
 function buildDurationChoices(current) {
   const values = new Set(DURATION_OPTIONS);
@@ -172,35 +209,23 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
               <label htmlFor={`${formId}-category`} className={LABEL}>
                 Category
               </label>
-              <select
+              <Select
                 id={`${formId}-category`}
                 value={values.category}
-                onChange={(event) => setField('category', event.target.value)}
-                className={INPUT}
-              >
-                {GOAL_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setField('category', value)}
+                options={GOAL_CATEGORIES.map((category) => ({ value: category, label: category }))}
+              />
             </div>
             <div>
               <label htmlFor={`${formId}-priority`} className={LABEL}>
                 Priority
               </label>
-              <select
+              <Select
                 id={`${formId}-priority`}
                 value={values.priority}
-                onChange={(event) => setField('priority', event.target.value)}
-                className={INPUT}
-              >
-                {PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setField('priority', value)}
+                options={PRIORITIES.map((priority) => ({ value: priority, label: priority }))}
+              />
             </div>
           </div>
 
@@ -209,15 +234,23 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
               <label htmlFor={`${formId}-date`} className={LABEL}>
                 Date <span className="text-error">*</span>
               </label>
-              <input
-                id={`${formId}-date`}
-                type="date"
-                value={values.date}
-                onChange={(event) => setField('date', event.target.value)}
-                aria-invalid={Boolean(errors.date)}
-                aria-describedby={errors.date ? `${formId}-date-error` : undefined}
-                className={`${INPUT} ${errors.date ? INPUT_ERROR : ''}`}
-              />
+              <div className="relative">
+                <input
+                  id={`${formId}-date`}
+                  type="date"
+                  value={values.date}
+                  onChange={(event) => setField('date', event.target.value)}
+                  aria-invalid={Boolean(errors.date)}
+                  aria-describedby={errors.date ? `${formId}-date-error` : undefined}
+                  className={`${INPUT} dt-datetime-input ${errors.date ? INPUT_ERROR : ''}`}
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center text-on-surface-variant"
+                >
+                  <CalendarIcon />
+                </span>
+              </div>
               {errors.date ? (
                 <p id={`${formId}-date-error`} className={FIELD_ERROR}>
                   {errors.date}
@@ -228,32 +261,37 @@ export default function GoalFormModal({ goal = null, defaultDate, onSubmit, onCl
               <label htmlFor={`${formId}-start`} className={LABEL}>
                 Start time
               </label>
-              <input
-                id={`${formId}-start`}
-                type="time"
-                value={values.startTime}
-                onChange={(event) => setField('startTime', event.target.value)}
-                className={INPUT}
-              />
+              <div className="relative">
+                <input
+                  id={`${formId}-start`}
+                  type="time"
+                  value={values.startTime}
+                  onChange={(event) => setField('startTime', event.target.value)}
+                  className={`${INPUT} dt-datetime-input`}
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center text-on-surface-variant"
+                >
+                  <ClockIcon />
+                </span>
+              </div>
             </div>
             <div>
               <label htmlFor={`${formId}-duration`} className={LABEL}>
                 Est. duration
               </label>
-              <select
+              <Select
                 id={`${formId}-duration`}
                 value={values.durationMin}
-                onChange={(event) => setField('durationMin', Number(event.target.value))}
-                aria-invalid={Boolean(errors.durationMin)}
+                onChange={(value) => setField('durationMin', Number(value))}
+                invalid={Boolean(errors.durationMin)}
                 aria-describedby={errors.durationMin ? `${formId}-duration-error` : undefined}
-                className={`${INPUT} ${errors.durationMin ? INPUT_ERROR : ''}`}
-              >
-                {durationChoices.map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {formatDuration(minutes)}
-                  </option>
-                ))}
-              </select>
+                options={durationChoices.map((minutes) => ({
+                  value: minutes,
+                  label: formatDuration(minutes),
+                }))}
+              />
               {errors.durationMin ? (
                 <p id={`${formId}-duration-error`} className={FIELD_ERROR}>
                   {errors.durationMin}

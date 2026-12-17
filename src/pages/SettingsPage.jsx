@@ -13,6 +13,7 @@ import {
   DEFAULT_SETTINGS,
   DEMO_ACCOUNT,
   NAV_ITEMS,
+  isDemoAccountEmail,
 } from '../lib/constants';
 import {
   clamp,
@@ -95,6 +96,7 @@ export default function SettingsPage() {
   const timer = useTimer();
 
   const settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  const isDemoUser = isDemoAccountEmail(user?.email);
 
   /* ------------------------------- Profile ------------------------------- */
   const [profile, setProfile] = useState({
@@ -222,7 +224,7 @@ export default function SettingsPage() {
     timer.reset();
     setTargetMin(Number(DEFAULT_SETTINGS.dailyFocusTargetMin) || 360);
     setResetOpen(false);
-    toast.success('Workspace reset to demo data');
+    toast.success(isDemoUser ? 'Demo workspace restored' : 'Workspace data cleared');
   };
 
   return (
@@ -537,9 +539,9 @@ export default function SettingsPage() {
               </button>
               <button type="button" onClick={() => setResetOpen(true)} className={BTN_DANGER}>
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  restart_alt
+                  {isDemoUser ? 'restart_alt' : 'delete_sweep'}
                 </span>
-                Reset Demo Data
+                {isDemoUser ? 'Reset Demo Data' : 'Clear Workspace Data'}
               </button>
             </div>
 
@@ -687,9 +689,13 @@ export default function SettingsPage() {
       {resetOpen ? (
         <ConfirmDialog
           open
-          title="Reset workspace to demo data?"
-          description="This replaces all goals, timetable blocks, focus sessions, reflections, and settings in your cloud workspace with the original demo workspace. Export a backup first if you want to keep your data."
-          confirmLabel="Reset Data"
+          title={isDemoUser ? 'Reset workspace to demo data?' : 'Clear all workspace data?'}
+          description={
+            isDemoUser
+              ? 'This replaces all goals, timetable blocks, focus sessions, reflections, and settings in the demo workspace with the original sample data. Export a backup first if you want to keep your changes.'
+              : 'This removes all goals, timetable blocks, focus sessions, reflections, and settings from your Cloud Firestore workspace and resets your preferences to defaults. Your sign-in account stays active. Export a backup first if you want to keep your data.'
+          }
+          confirmLabel={isDemoUser ? 'Reset Data' : 'Clear Data'}
           cancelLabel="Cancel"
           onConfirm={handleConfirmReset}
           onCancel={() => setResetOpen(false)}

@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   GOAL_CATEGORIES,
   PRIORITIES,
+  isDemoAccountEmail,
 } from '../lib/constants';
 import { clamp, createId, formatTime12, fromDateKey, toDateKey } from '../lib/dateUtils';
 import { describeFirestoreError } from '../lib/firebaseErrors';
@@ -18,16 +19,44 @@ import {
   computeDayMetrics,
   findOverlap,
   getBlockEndTime,
+  getScoreBand,
   getTodayBlocks,
   getTodayGoals,
   getWeeklySeries,
   validateBlockWindow,
 } from '../lib/metrics';
-import { createSeedData } from '../lib/seed';
+import { createEmptyData, createSeedData } from '../lib/seed';
 
 const VALID_BLOCK_STATUSES = ['completed', 'in-progress', 'upcoming', 'missed'];
 const MAX_TEXT = 2000;
 const SAVE_DEBOUNCE_MS = 250;
+
+// Earlier builds wrote the demo workspace into every new account. Detect that
+// untouched legacy sample once so existing accounts move to a clean workspace
+// while preserving any workspace the user has genuinely edited.
+const LEGACY_GOAL_IDS = [
+  'goal-1',
+  'goal-2',
+  'goal-3',
+  'goal-4',
+  'goal-5',
+  'goal-6',
+  'goal-7',
+  'goal-8',
+];
+const LEGACY_BLOCK_IDS = [
+  'block-1',
+  'block-2',
+  'block-3',
+  'block-4',
+  'block-5',
+  'block-6',
+  'block-7',
+  'block-8',
+  'block-9',
+  'block-10',
+];
+const LEGACY_FOCUS_IDS = ['focus-1', 'focus-2', 'focus-3', 'focus-4'];
 
 function cleanText(value, max = 280) {
   return String(value ?? '').trim().slice(0, max);
@@ -95,10 +124,9 @@ function sanitizeSession(session, fallbackDate) {
 }
 
 function normalizeData(raw) {
-  const seed = createSeedData();
-  if (!raw || typeof raw !== 'object' || raw.version !== DATA_VERSION) return seed;
+  if (!raw || typeof raw !== 'object' || raw.version !== DATA_VERSION) return createEmptyData();
 
-  const fallbackDate = raw.meta?.seedDate || seed.meta.seedDate;
+  const fallbackDate = raw.meta?.seedDate || toDateKey();
   const goals = Array.isArray(raw.goals)
     ? raw.goals
         .filter((goal) => goal && goal.id && goal.date)
@@ -119,7 +147,7 @@ function normalizeData(raw) {
     blocks,
     focusSessions,
     reflections: raw.reflections && typeof raw.reflections === 'object' ? raw.reflections : {},
-    history: raw.history && typeof raw.history === 'object' ? raw.history : seed.history,
+    history: raw.history && typeof raw.history === 'object' ? raw.history : {},
     settings: {
       ...DEFAULT_SETTINGS,
       ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
@@ -127,8 +155,30 @@ function normalizeData(raw) {
     readNotificationIds: Array.isArray(raw.readNotificationIds)
       ? raw.readNotificationIds.filter((id) => typeof id === 'string')
       : [],
-    meta: raw.meta && typeof raw.meta === 'object' ? raw.meta : seed.meta,
+    meta:
+      raw.meta && typeof raw.meta === 'object'
+        ? raw.meta
+        : { createdAt: new Date().toISOString(), seedDate: toDateKey(), sample: false },
   };
+}
+
+function hasExactIds(items, expectedIds) {
+  if (!Array.isArray(items) || items.length !== expectedIds.length) return false;
+  const ids = new Set(items.map((item) => item?.id));
+  return expectedIds.every((id) => ids.has(id));
+}
+
+function isUntouchedLegacySample(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  if (raw.meta?.sample !== undefined) return false;
+  return (
+    hasExactIds(raw.goals, LEGACY_GOAL_IDS) &&
+    hasExactIds(raw.blocks, LEGACY_BLOCK_IDS) &&
+    hasExactIds(raw.focusSessions, LEGACY_FOCUS_IDS) &&
+    Object.keys(raw.reflections || {}).length === 1 &&
+    Object.keys(raw.history || {}).length > 0 &&
+    (raw.readNotificationIds?.length ?? 0) === 0
+  );
 }
 
 function serializeData(data, updatedAt = Date.now()) {
@@ -138,8 +188,9 @@ function serializeData(data, updatedAt = Date.now()) {
 export function DataProvider({ children }) {
   const { user } = useAuth();
   const userId = user?.id || null;
+  const demoAccount = isDemoAccountEmail(user?.email);
 
-  const [data, setData] = useState(() => createSeedData());
+  const [data, setData] = useState(() => createEmptyData());
   const [todayKey, setTodayKey] = useState(() => toDateKey());
   const [hydratedUid, setHydratedUid] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -254,6 +305,36 @@ export function DataProvider({ children }) {
       setData(normalized);
     };
 
+    const writeInitialWorkspace = (initial) => {
+      dataRef.current = initial;
+      setData(initial);
+      hydrated = true;
+      setHydratedUid(userId);
+      setLoadError(null);
+      setSyncing(true);
+
+      const version = changeVersionRef.current;
+      inFlightRef.current += 1;
+      setDoc(workspaceDocRef(userId), serializeData(initial))
+        .then(() => {
+          inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+          if (cancelled || activeUidRef.current !== userId) return;
+          if (version !== changeVersionRef.current) return;
+          setSyncing(false);
+          setLastSyncedAt(new Date().toISOString());
+        })
+        .catch((error) => {
+          inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+          if (cancelled || activeUidRef.current !== userId) return;
+          const message = describeFirestoreError(
+            error,
+            'Could not initialize your workspace in Cloud Firestore. Check your connection and try again.',
+          );
+          setSyncing(false);
+          setLoadError({ uid: userId, message });
+        });
+    };
+
     const unsubscribe = onSnapshot(
       workspaceDocRef(userId),
       { includeMetadataChanges: true },
@@ -278,6 +359,11 @@ export function DataProvider({ children }) {
 
         if (snapshot.exists()) {
           const raw = snapshot.data();
+          if (isUntouchedLegacySample(raw)) {
+            writeInitialWorkspace(demoAccount ? createSeedData() : createEmptyData());
+            return;
+          }
+
           hydrated = true;
           applyRemote(raw);
           setHydratedUid(userId);
@@ -290,34 +376,9 @@ export function DataProvider({ children }) {
           );
         } else if (!seeded) {
           seeded = true;
-          hydrated = true;
-          const seed = createSeedData();
-          dataRef.current = seed;
-          setData(seed);
-          setHydratedUid(userId);
-          setLoadError(null);
-          setSyncing(true);
-
-          const version = changeVersionRef.current;
-          inFlightRef.current += 1;
-          setDoc(workspaceDocRef(userId), serializeData(seed))
-            .then(() => {
-              inFlightRef.current = Math.max(0, inFlightRef.current - 1);
-              if (cancelled || activeUidRef.current !== userId) return;
-              if (version !== changeVersionRef.current) return;
-              setSyncing(false);
-              setLastSyncedAt(new Date().toISOString());
-            })
-            .catch((error) => {
-              inFlightRef.current = Math.max(0, inFlightRef.current - 1);
-              if (cancelled || activeUidRef.current !== userId) return;
-              const message = describeFirestoreError(
-                error,
-                'Could not create your workspace in Cloud Firestore. Check your connection and try again.',
-              );
-              setSyncing(false);
-              setLoadError({ uid: userId, message });
-            });
+          // New accounts start with an empty workspace; only the shared demo
+          // account receives sample data.
+          writeInitialWorkspace(demoAccount ? createSeedData() : createEmptyData());
         }
       },
       (error) => {
@@ -334,7 +395,7 @@ export function DataProvider({ children }) {
       cancelled = true;
       unsubscribe();
     };
-  }, [userId, retryToken, clearSaveTimer]);
+  }, [userId, retryToken, clearSaveTimer, demoAccount]);
 
   // Refresh the logical "today" if the app stays open across midnight.
   useEffect(() => {
@@ -645,8 +706,35 @@ export function DataProvider({ children }) {
   );
 
   const resetData = useCallback(() => {
-    return commit(createSeedData());
-  }, [commit]);
+    return commit(demoAccount ? createSeedData() : createEmptyData());
+  }, [commit, demoAccount]);
+
+  const generateReport = useCallback(() => {
+    return commit((previous) => {
+      const day = computeDayMetrics(previous, todayKey, { includeDelta: false });
+      const band = getScoreBand(day.score);
+      const report = {
+        dateKey: todayKey,
+        generatedAt: new Date().toISOString(),
+        score: day.score,
+        band: band.label,
+        completionRate: day.completionRate,
+        completedGoals: day.completedGoals,
+        totalGoals: day.totalGoals,
+        focusMinutes: day.focusMinutes,
+        plannedMinutes: day.plannedMinutes,
+        productiveMinutes: day.productiveMinutes,
+        scheduleAdherence: day.scheduleAdherence,
+        completedBlocks: day.completedBlockCount,
+        totalBlocks: day.totalBlocks,
+        missedBlocks: day.missedBlockCount,
+      };
+      return {
+        ...previous,
+        meta: { ...(previous.meta || {}), lastReport: report },
+      };
+    });
+  }, [commit, todayKey]);
 
   /* ------------------------------ Derived state -------------------------- */
 
@@ -691,6 +779,7 @@ export function DataProvider({ children }) {
       updateSettings,
       markNotificationsRead,
       resetData,
+      generateReport,
       loading,
       loadError: activeLoadError,
       saveError: activeSaveError,
@@ -720,6 +809,7 @@ export function DataProvider({ children }) {
       updateSettings,
       markNotificationsRead,
       resetData,
+      generateReport,
       loading,
       activeLoadError,
       activeSaveError,

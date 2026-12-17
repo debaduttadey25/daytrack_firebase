@@ -74,7 +74,7 @@ export function getTodayFocusSessions(data, dateKey) {
     .sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
 }
 
-export function computeDayMetrics(data, dateKey) {
+export function computeDayMetrics(data, dateKey, { includeDelta = true } = {}) {
   const goals = getTodayGoals(data, dateKey);
   const blocks = getTodayBlocks(data, dateKey);
   const focusSessions = getTodayFocusSessions(data, dateKey);
@@ -135,9 +135,12 @@ export function computeDayMetrics(data, dateKey) {
       )
     : 0;
 
-  const yesterdayKey = toDateKey(subDays(fromDateKey(dateKey), 1));
-  const yesterday = data.history?.[yesterdayKey];
-  const scoreDelta = yesterday && typeof yesterday.score === 'number' ? score - yesterday.score : null;
+  let scoreDelta = null;
+  if (includeDelta) {
+    const yesterdayKey = toDateKey(subDays(fromDateKey(dateKey), 1));
+    const yesterday = computeDayMetrics(data, yesterdayKey, { includeDelta: false });
+    scoreDelta = yesterday.hasAnyData ? score - yesterday.score : null;
+  }
 
   const categoryMap = new Map();
   for (const block of attemptedProductive) {
@@ -169,6 +172,7 @@ export function computeDayMetrics(data, dateKey) {
     variance,
     scheduleAdherence,
     score,
+    hasAnyData,
     scoreDelta,
     totalBlocks: blocks.length,
     completedBlockCount: completedBlocks.length,
@@ -184,22 +188,14 @@ export function computeDayMetrics(data, dateKey) {
 }
 
 export function getHistoryEntry(data, dateKey) {
-  const entry = data.history?.[dateKey];
-  if (!entry) {
-    return {
-      completionRate: 0,
-      score: 0,
-      focusMinutes: 0,
-      plannedMinutes: 0,
-      productiveMinutes: 0,
-    };
-  }
+  const day = computeDayMetrics(data, dateKey, { includeDelta: false });
   return {
-    completionRate: Number(entry.completionRate) || 0,
-    score: Number(entry.score) || 0,
-    focusMinutes: Number(entry.focusMinutes) || 0,
-    plannedMinutes: Number(entry.plannedMinutes) || 0,
-    productiveMinutes: Number(entry.productiveMinutes) || 0,
+    completionRate: day.completionRate,
+    score: day.score,
+    focusMinutes: day.focusMinutes,
+    plannedMinutes: day.plannedMinutes,
+    productiveMinutes: day.productiveMinutes,
+    hasAnyData: day.hasAnyData,
   };
 }
 
@@ -218,6 +214,7 @@ export function getDailySeries(data, todayKey, days, todayMetrics) {
           focusMinutes: todayMetrics.focusMinutes,
           plannedMinutes: todayMetrics.plannedMinutes,
           productiveMinutes: todayMetrics.productiveMinutes,
+          hasAnyData: todayMetrics.hasAnyData,
         }
       : getHistoryEntry(data, dateKey);
 
@@ -274,8 +271,8 @@ export function getStreak(data, todayKey, todayMetrics, threshold = 70, maxLookb
 
   for (let offset = 1; offset <= maxLookback; offset += 1) {
     const key = toDateKey(subDays(todayDate, offset));
-    const entry = data.history?.[key];
-    if (entry && entry.completionRate >= threshold) streak += 1;
+    const day = computeDayMetrics(data, key, { includeDelta: false });
+    if (day.hasAnyData && day.completionRate >= threshold) streak += 1;
     else break;
   }
 
@@ -310,7 +307,9 @@ export function getAnalyticsSummary(data, todayKey, todayMetrics, rangeDays) {
     avgScore,
     totalFocusMinutes,
     totalProductiveMinutes,
-    bestDay,
+    bestDay: series.some((day) => day.hasAnyData) ? bestDay : null,
+    hasData: series.some((day) => day.hasAnyData),
+    daysTracked: series.filter((day) => day.hasAnyData).length,
     streak: getStreak(data, todayKey, todayMetrics),
   };
 }

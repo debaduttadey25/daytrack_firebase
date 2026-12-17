@@ -170,6 +170,24 @@ export default function AnalyticsPage() {
         </div>
       </section>
 
+      {!summary.hasData ? (
+        <div
+          role="status"
+          className={`${CARD} flex items-start gap-3 p-4`}
+        >
+          <span
+            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded bg-primary/15 text-primary"
+            aria-hidden="true"
+          >
+            <span className="material-symbols-outlined text-[18px]">insights</span>
+          </span>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            No tracked activity yet in the last {rangeLabel}. Add goals, time blocks, or focus
+            sessions and this page will update automatically from your Cloud Firestore workspace.
+          </p>
+        </div>
+      ) : null}
+
       {/* KPI row */}
       <section
         aria-label="Analytics summary"

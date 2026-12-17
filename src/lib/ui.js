@@ -22,7 +22,7 @@ export const ICON_BTN =
   'inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const INPUT =
-  'w-full rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-md px-3 py-2 placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full rounded-[12px] bg-surface-container-lowest border border-outline-variant text-on-surface text-body-md px-3 py-2 placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed';
 
 export const INPUT_ERROR = 'border-error focus:border-error focus:ring-error/25';
 
