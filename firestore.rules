@@ -27,12 +27,12 @@ service cloud.firestore {
 
     function isValidWorkspace(data) {
       return data.keys().hasAll([
-          'version', 'goals', 'blocks', 'focusSessions', 'reflections', 'history',
-          'settings', 'readNotificationIds', 'meta', 'updatedAt'
+          'version', 'goals', 'blocks', 'focusSessions', 'aiChats', 'reflections',
+          'history', 'settings', 'readNotificationIds', 'meta', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'version', 'goals', 'blocks', 'focusSessions', 'reflections', 'history',
-          'settings', 'readNotificationIds', 'meta', 'updatedAt'
+          'version', 'goals', 'blocks', 'focusSessions', 'aiChats', 'reflections',
+          'history', 'settings', 'readNotificationIds', 'meta', 'updatedAt'
         ])
         && data.version == 1
         && data.goals is list
@@ -41,6 +41,8 @@ service cloud.firestore {
         && data.blocks.size() <= 1000
         && data.focusSessions is list
         && data.focusSessions.size() <= 5000
+        && data.aiChats is list
+        && data.aiChats.size() <= 500
         && data.reflections is map
         && data.reflections.size() <= 1000
         && data.history is map

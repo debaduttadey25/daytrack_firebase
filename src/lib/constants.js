@@ -51,7 +51,10 @@ export const TIMER_PRESETS = {
 export const DEFAULT_SETTINGS = Object.freeze({
   dailyFocusTargetMin: 360,
   notificationsEnabled: true,
+  plan: 'free',
 });
+
+export const AI_CHAT_DAILY_FREE_LIMIT = 4;
 
 export const DEFAULT_REFLECTION = Object.freeze({
   accomplish: '',

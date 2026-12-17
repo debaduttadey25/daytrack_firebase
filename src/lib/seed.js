@@ -224,6 +224,7 @@ export function createEmptyData(now = new Date()) {
     goals: [],
     blocks: [],
     focusSessions: [],
+    aiChats: [],
     reflections: {},
     history: {},
     settings: { ...DEFAULT_SETTINGS },
@@ -530,6 +531,7 @@ export function createSeedData(now = new Date()) {
     goals: [...goals, ...pastDays.goals],
     blocks: [...blocks, ...pastDays.blocks],
     focusSessions: [...focusSessions, ...pastDays.focusSessions],
+    aiChats: [],
     reflections: {
       [today]: {
         ...DEFAULT_REFLECTION,

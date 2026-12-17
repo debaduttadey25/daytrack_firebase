@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import BlockFormModal from '../components/timetable/BlockFormModal';
+import BlockAiChatModal from '../components/timetable/BlockAiChatModal';
 import { useAppData } from '../context/data-context';
 import {
+  AI_CHAT_DAILY_FREE_LIMIT,
   DAY_END_MIN,
   DAY_START_MIN,
 } from '../lib/constants';
@@ -11,6 +13,7 @@ import {
   clamp,
   formatBlockLength,
   formatDuration,
+  formatShortDate,
   formatTime12,
   formatTimeFromDate,
   minutesToTime,
@@ -116,7 +119,7 @@ function layoutDayBlocks(blocks) {
   return layout;
 }
 
-function BlockCard({ block, layout, dragging, onDragStart, onDragEnd, onToggle, onEdit, onDelete }) {
+function BlockCard({ block, layout, dragging, onDragStart, onDragEnd, onToggle, onEdit, onDelete, onAskAi }) {
   const style = BLOCK_STATUS_STYLES[block.status] || BLOCK_STATUS_STYLES.upcoming;
   const endTime = getBlockEndTime(block);
   const actual = getBlockActual(block);
@@ -185,6 +188,21 @@ function BlockCard({ block, layout, dragging, onDragStart, onDragEnd, onToggle, 
 
   const actionButtons = (
     <>
+      <button
+        type="button"
+        draggable={false}
+        onClick={(event) => {
+          event.stopPropagation();
+          onAskAi(block);
+        }}
+        aria-label={`Ask AI about block: ${block.title}`}
+        title="Ask AI about this block"
+        className={`ai-block-btn flex shrink-0 items-center justify-center rounded text-primary transition-colors hover:bg-primary/15 ${buttonSize}`}
+      >
+        <span className={`material-symbols-outlined ${iconSize}`} aria-hidden="true">
+          auto_awesome
+        </span>
+      </button>
       <button
         type="button"
         draggable={false}
@@ -292,6 +310,9 @@ export default function TimetablePage() {
     toggleBlock,
     moveBlock,
     deleteBlock,
+    aiChats,
+    deleteAiChat,
+    settings,
   } = useAppData();
 
   const now = useCurrentTime();
@@ -301,6 +322,19 @@ export default function TimetablePage() {
 
   const [blockModal, setBlockModal] = useState(null);
   const [blockToDelete, setBlockToDelete] = useState(null);
+  const [aiBlock, setAiBlock] = useState(null);
+  const [aiChatView, setAiChatView] = useState(null);
+  const [chatToDelete, setChatToDelete] = useState(null);
+  const isPro = settings?.plan === 'pro';
+  const savedAiToday = (aiChats || []).filter((chat) => chat.date === todayKey).length;
+  const aiRemaining = Math.max(0, AI_CHAT_DAILY_FREE_LIMIT - savedAiToday);
+  const recentAiChats = useMemo(
+    () =>
+      [...(aiChats || [])]
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+        .slice(0, 6),
+    [aiChats],
+  );
   const [draggingId, setDraggingId] = useState(null);
   const [dragPreviewMinute, setDragPreviewMinute] = useState(null);
   const timelineRef = useRef(null);
@@ -346,6 +380,13 @@ export default function TimetablePage() {
     deleteBlock(blockToDelete.id);
     toast.success('Time block removed');
     setBlockToDelete(null);
+  };
+
+  const handleConfirmDeleteChat = () => {
+    if (!chatToDelete) return;
+    deleteAiChat(chatToDelete.id);
+    toast.success('Saved AI chat deleted');
+    setChatToDelete(null);
   };
 
   const getDropMinute = (clientY, block) => {
@@ -529,6 +570,7 @@ export default function TimetablePage() {
                   onToggle={handleToggle}
                   onEdit={(item) => setBlockModal({ block: item, startTime: item.startTime })}
                   onDelete={(item) => setBlockToDelete(item)}
+                  onAskAi={(item) => setAiBlock(item)}
                 />
               );
             })}
@@ -565,6 +607,111 @@ export default function TimetablePage() {
           </div>
         </div>
       </section>
+
+      <section className={`${CARD} p-5`}>
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded border border-primary/30 bg-primary/15 text-primary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+            </span>
+            <div>
+              <h3 className="font-headline text-title-lg text-on-surface">Saved AI Chats</h3>
+              <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
+                {isPro
+                  ? 'Pro plan · unlimited saved AI chats.'
+                  : `Free plan · ${aiRemaining} of ${AI_CHAT_DAILY_FREE_LIMIT} saved AI chats left today. Pro is unlimited.`}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-label text-label-sm ${
+              isPro
+                ? 'border-tertiary/30 bg-tertiary/15 text-tertiary'
+                : 'border-outline-variant bg-surface-container-high text-on-surface-variant'
+            }`}
+          >
+            {isPro ? 'Pro' : 'Free'}
+          </span>
+        </header>
+
+        {recentAiChats.length === 0 ? (
+          <p className="mt-4 rounded border border-dashed border-outline-variant bg-surface-container-lowest px-4 py-5 text-center font-body text-body-sm text-on-surface-variant">
+            Tap the sparkle icon on any timetable block to ask AI what is inside its notes and
+            activity, then save the conversation here.
+          </p>
+        ) : (
+          <ul className="mt-4 flex flex-col gap-2">
+            {recentAiChats.map((chat) => (
+              <li
+                key={chat.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-title text-title-md text-on-surface">
+                    {chat.blockTitle}
+                  </p>
+                  <p className="truncate font-body text-body-sm text-on-surface-variant">
+                    {formatShortDate(chat.date)}
+                    {chat.blockMeta ? ` · ${chat.blockMeta}` : ''} · {chat.messages.length} messages
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAiChatView(chat)}
+                    className="inline-flex items-center gap-1.5 rounded border border-outline-variant bg-surface-container-high px-3 py-1.5 font-label text-label-sm text-on-surface transition-colors hover:bg-surface-container-highest"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      chat
+                    </span>
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatToDelete(chat)}
+                    aria-label={`Delete saved AI chat: ${chat.blockTitle}`}
+                    title="Delete saved chat"
+                    className="flex h-8 w-8 items-center justify-center rounded border border-outline-variant text-on-surface-variant transition-colors hover:bg-error-container hover:text-on-error-container"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      delete
+                    </span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {aiBlock ? (
+        <BlockAiChatModal block={aiBlock} onClose={() => setAiBlock(null)} />
+      ) : null}
+
+      {aiChatView ? (
+        <BlockAiChatModal chat={aiChatView} onClose={() => setAiChatView(null)} />
+      ) : null}
+
+      {chatToDelete ? (
+        <ConfirmDialog
+          open
+          title="Delete this saved AI chat?"
+          description={
+            <>
+              This removes the saved AI conversation for{' '}
+              <span className="font-semibold text-on-surface">{chatToDelete.blockTitle}</span> from
+              your workspace. This action cannot be undone.
+            </>
+          }
+          confirmLabel="Delete Chat"
+          cancelLabel="Cancel"
+          onConfirm={handleConfirmDeleteChat}
+          onCancel={() => setChatToDelete(null)}
+        />
+      ) : null}
 
       {blockModal ? (
         <BlockFormModal

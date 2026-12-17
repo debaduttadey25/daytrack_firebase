@@ -2,6 +2,7 @@
 // Configuration is loaded from Vite environment variables (see .env.example).
 // Never hardcode real keys here — create a local .env file instead.
 import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import {
   connectFirestoreEmulator,
@@ -42,6 +43,27 @@ if (missingConfig.length > 0) {
 }
 
 export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+
+// App Check protects Firebase AI Logic and other backend resources from abuse.
+// Set VITE_FIREBASE_APP_CHECK_SITE_KEY after registering a reCAPTCHA Enterprise
+// provider in Firebase Console -> App Check.
+const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY;
+if (appCheckSiteKey) {
+  if (import.meta.env.DEV && import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN) {
+    const debugToken = import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN;
+    // `true` asks the SDK to generate and log a random UUID debug token;
+    // any other value is treated as an explicit token string.
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken === 'true' ? true : debugToken;
+  }
+  const appCheck = initializeAppCheck(firebaseApp, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+  // Warm up the App Check token early so the first AI request does not pay the
+  // reCAPTCHA script load + token exchange latency.
+  void getToken(appCheck, false).catch(() => {});
+}
+
 export const auth = getAuth(firebaseApp);
 
 let firestore;
