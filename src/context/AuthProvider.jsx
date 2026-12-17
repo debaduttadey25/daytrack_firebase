@@ -1,199 +1,151 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AuthContext } from './auth-context';
-import { DEMO_ACCOUNT } from '../lib/constants';
-import { createId } from '../lib/dateUtils';
 import {
-  STORAGE_KEYS,
-  readSessionStorage,
-  readStorage,
-  removeSessionStorage,
-  removeStorage,
-  writeSessionStorage,
-  writeStorage,
-} from '../lib/storage';
+  browserLocalPersistence,
+  browserSessionPersistence,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile as updateFirebaseProfile,
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { AuthContext } from './auth-context';
+import { auth, db } from '../firebase';
+import { DEMO_ACCOUNT } from '../lib/constants';
+import {
+  describeAuthError,
+  describeFirestoreError,
+  isInvalidCredentialError,
+} from '../lib/firebaseErrors';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PBKDF2_ITERATIONS = 120_000;
-const SESSION_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
-const SESSION_SHORT_MS = 12 * 60 * 60 * 1000;
-
-function bytesToHex(bytes) {
-  return Array.from(bytes)
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-function hexToBytes(hex) {
-  const safe = String(hex || '');
-  const bytes = new Uint8Array(Math.floor(safe.length / 2));
-  for (let index = 0; index < bytes.length; index += 1) {
-    bytes[index] = parseInt(safe.slice(index * 2, index * 2 + 2), 16);
-  }
-  return bytes;
-}
-
-function generateSalt() {
-  const bytes = new Uint8Array(16);
-  if (globalThis.crypto?.getRandomValues) {
-    globalThis.crypto.getRandomValues(bytes);
-  } else {
-    for (let index = 0; index < bytes.length; index += 1) {
-      bytes[index] = Math.floor(Math.random() * 256);
-    }
-  }
-  return bytesToHex(bytes);
-}
-
-function fallbackHash(value) {
-  // Only used when Web Crypto is unavailable (e.g. an insecure non-localhost origin).
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `fallback-${(hash >>> 0).toString(16)}`;
-}
-
-async function hashPassword(password, salt) {
-  const payload = `${salt}:${password}`;
-
-  if (globalThis.crypto?.subtle) {
-    try {
-      const encoder = new TextEncoder();
-      const keyMaterial = await globalThis.crypto.subtle.importKey(
-        'raw',
-        encoder.encode(password),
-        'PBKDF2',
-        false,
-        ['deriveBits'],
-      );
-      const bits = await globalThis.crypto.subtle.deriveBits(
-        {
-          name: 'PBKDF2',
-          salt: hexToBytes(salt),
-          iterations: PBKDF2_ITERATIONS,
-          hash: 'SHA-256',
-        },
-        keyMaterial,
-        256,
-      );
-      return bytesToHex(new Uint8Array(bits));
-    } catch {
-      return fallbackHash(payload);
-    }
-  }
-
-  return fallbackHash(payload);
-}
+const DEFAULT_ROLE = 'Productivity Enthusiast';
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
-function loadAccounts() {
-  const stored = readStorage(STORAGE_KEYS.accounts, []);
-  if (!Array.isArray(stored)) return [];
-  return stored.filter(
-    (account) =>
-      account &&
-      typeof account.id === 'string' &&
-      typeof account.email === 'string' &&
-      typeof account.passwordHash === 'string' &&
-      typeof account.salt === 'string',
-  );
+function isDemoEmail(email) {
+  return normalizeEmail(email) === normalizeEmail(DEMO_ACCOUNT.email);
 }
 
-function saveAccounts(accounts) {
-  writeStorage(STORAGE_KEYS.accounts, accounts);
+function isDemoCredentials(email, password) {
+  return isDemoEmail(email) && password === DEMO_ACCOUNT.password;
 }
 
-async function ensureDemoAccount() {
-  const accounts = loadAccounts();
-  const existing = accounts.find(
-    (account) => normalizeEmail(account.email) === normalizeEmail(DEMO_ACCOUNT.email),
-  );
-  if (existing) return accounts;
-
-  const salt = generateSalt();
-  const passwordHash = await hashPassword(DEMO_ACCOUNT.password, salt);
-  const demoAccount = {
-    id: DEMO_ACCOUNT.id,
-    name: DEMO_ACCOUNT.name,
-    email: DEMO_ACCOUNT.email,
-    role: DEMO_ACCOUNT.role,
-    passwordHash,
-    salt,
-    createdAt: new Date().toISOString(),
-  };
-  const next = [...accounts, demoAccount];
-  saveAccounts(next);
-  return next;
+function userDocRef(uid) {
+  return doc(db, 'users', uid);
 }
 
-function toPublicUser(account) {
+function fallbackNameFor(firebaseUser) {
+  if (isDemoEmail(firebaseUser.email)) return DEMO_ACCOUNT.name;
+  const displayName = String(firebaseUser.displayName || '').trim();
+  if (displayName) return displayName;
+  const localPart = normalizeEmail(firebaseUser.email).split('@')[0];
+  return localPart || 'DayTrack User';
+}
+
+function fallbackRoleFor(firebaseUser) {
+  return isDemoEmail(firebaseUser.email) ? DEMO_ACCOUNT.role : DEFAULT_ROLE;
+}
+
+function toPublicUser(firebaseUser, profile) {
   return {
-    id: account.id,
-    name: account.name,
-    email: account.email,
-    role: account.role || 'Productivity Enthusiast',
-    createdAt: account.createdAt || null,
+    id: firebaseUser.uid,
+    name: String(profile?.name || fallbackNameFor(firebaseUser)).trim() || 'DayTrack User',
+    email: normalizeEmail(firebaseUser.email || profile?.email || ''),
+    role: String(profile?.role || fallbackRoleFor(firebaseUser)).trim() || DEFAULT_ROLE,
+    createdAt: profile?.createdAt || null,
   };
 }
 
-function clearSessions() {
-  removeStorage(STORAGE_KEYS.session);
-  removeSessionStorage(STORAGE_KEYS.session);
-}
-
-function persistSession(userId, remember) {
-  clearSessions();
-  const session = {
-    userId,
-    expiresAt: Date.now() + (remember ? SESSION_REMEMBER_MS : SESSION_SHORT_MS),
+function buildUserPayload(firebaseUser, profile) {
+  const nowIso = new Date().toISOString();
+  return {
+    name: String(profile?.name || fallbackNameFor(firebaseUser)).trim() || 'DayTrack User',
+    role: String(profile?.role || fallbackRoleFor(firebaseUser)).trim() || DEFAULT_ROLE,
+    email: normalizeEmail(firebaseUser.email),
+    createdAt: profile?.createdAt || nowIso,
+    updatedAt: nowIso,
   };
-  if (remember) writeStorage(STORAGE_KEYS.session, session);
-  else writeSessionStorage(STORAGE_KEYS.session, session);
 }
 
-function readActiveSession() {
-  const local = readStorage(STORAGE_KEYS.session, null);
-  const temp = readSessionStorage(STORAGE_KEYS.session, null);
-  const session = local || temp;
-  if (!session || typeof session !== 'object') return null;
-  if (!session.userId || typeof session.expiresAt !== 'number' || session.expiresAt <= Date.now()) {
-    clearSessions();
-    return null;
+/**
+ * Read the user's profile document from Firestore. Creates it on first sign-in
+ * (or when a registration profile is still pending), merging the fallback
+ * Firebase Auth fields so the app can always boot even if the read fails.
+ */
+async function resolveUserProfile(firebaseUser, pendingProfile) {
+  const ref = userDocRef(firebaseUser.uid);
+  const pending =
+    pendingProfile && pendingProfile.uid === firebaseUser.uid ? pendingProfile.data : null;
+
+  let stored = null;
+  let exists = false;
+  try {
+    const snapshot = await getDoc(ref);
+    exists = snapshot.exists();
+    if (exists) stored = snapshot.data();
+  } catch (error) {
+    console.warn('DayTrack could not read the user profile from Firestore.', error);
   }
-  return session;
+
+  const merged = { ...(stored || {}), ...(pending || {}) };
+  const profile = {
+    name: merged.name || fallbackNameFor(firebaseUser),
+    role: merged.role || fallbackRoleFor(firebaseUser),
+    email: normalizeEmail(firebaseUser.email),
+    createdAt: merged.createdAt || new Date().toISOString(),
+  };
+
+  if (!exists || pending) {
+    const payload = buildUserPayload(firebaseUser, profile);
+    try {
+      await setDoc(ref, payload, { merge: true });
+      profile.createdAt = payload.createdAt;
+    } catch (error) {
+      console.warn('DayTrack could not save the user profile to Firestore.', error);
+    }
+  }
+
+  return toPublicUser(firebaseUser, profile);
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const mountedRef = useRef(true);
+  const pendingProfileRef = useRef(null);
+  const authEventRef = useRef(0);
 
   useEffect(() => {
-    mountedRef.current = true;
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const eventId = ++authEventRef.current;
 
-    async function bootstrap() {
-      try {
-        const accounts = await ensureDemoAccount();
-        const session = readActiveSession();
-        const account = session ? accounts.find((item) => item.id === session.userId) : null;
-        if (!account) clearSessions();
-        if (mountedRef.current) setUser(account ? toPublicUser(account) : null);
-      } catch {
-        if (mountedRef.current) setUser(null);
-      } finally {
-        if (mountedRef.current) setLoading(false);
+      if (!firebaseUser) {
+        pendingProfileRef.current = null;
+        setUser(null);
+        setLoading(false);
+        return;
       }
-    }
 
-    bootstrap();
+      try {
+        const nextUser = await resolveUserProfile(firebaseUser, pendingProfileRef.current);
+        if (eventId !== authEventRef.current) return;
+        if (pendingProfileRef.current?.uid === firebaseUser.uid) {
+          pendingProfileRef.current = null;
+        }
+        setUser(nextUser);
+      } catch (error) {
+        if (eventId !== authEventRef.current) return;
+        console.warn('DayTrack could not resolve the signed-in user.', error);
+        setUser(toPublicUser(firebaseUser, null));
+      } finally {
+        if (eventId === authEventRef.current) setLoading(false);
+      }
+    });
 
-    return () => {
-      mountedRef.current = false;
-    };
+    return unsubscribe;
   }, []);
 
   const login = useCallback(async (email, password, remember = true) => {
@@ -201,18 +153,51 @@ export function AuthProvider({ children }) {
     if (!EMAIL_PATTERN.test(normalized)) throw new Error('Enter a valid email address.');
     if (!password) throw new Error('Enter your password.');
 
-    const accounts = await ensureDemoAccount();
-    const account = accounts.find((item) => normalizeEmail(item.email) === normalized);
-    const invalidMessage = 'Incorrect email or password. Check your details and try again.';
-    if (!account) throw new Error(invalidMessage);
+    try {
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
 
-    const passwordHash = await hashPassword(password, account.salt);
-    if (passwordHash !== account.passwordHash) throw new Error(invalidMessage);
+      let credential;
+      try {
+        credential = await signInWithEmailAndPassword(auth, normalized, password);
+      } catch (signInError) {
+        // Self-heal the demo workspace: if the shared demo account has not been
+        // provisioned in this Firebase project yet, create it on first use.
+        if (isDemoCredentials(normalized, password) && isInvalidCredentialError(signInError)) {
+          try {
+            const createdAt = new Date().toISOString();
+            const profileData = {
+              name: DEMO_ACCOUNT.name,
+              role: DEMO_ACCOUNT.role,
+              email: normalizeEmail(DEMO_ACCOUNT.email),
+              createdAt,
+              updatedAt: createdAt,
+            };
+            credential = await createUserWithEmailAndPassword(
+              auth,
+              normalizeEmail(DEMO_ACCOUNT.email),
+              DEMO_ACCOUNT.password,
+            );
+            pendingProfileRef.current = { uid: credential.user.uid, data: profileData };
+            await updateFirebaseProfile(credential.user, { displayName: DEMO_ACCOUNT.name }).catch(
+              () => {},
+            );
+            await setDoc(userDocRef(credential.user.uid), profileData, { merge: true }).catch(
+              () => {},
+            );
+          } catch {
+            throw signInError;
+          }
+        } else {
+          throw signInError;
+        }
+      }
 
-    persistSession(account.id, remember);
-    const nextUser = toPublicUser(account);
-    setUser(nextUser);
-    return nextUser;
+      const nextUser = await resolveUserProfile(credential.user, pendingProfileRef.current);
+      setUser(nextUser);
+      return nextUser;
+    } catch (error) {
+      throw new Error(describeAuthError(error), { cause: error });
+    }
   }, []);
 
   const register = useCallback(async ({ name, email, password, role }) => {
@@ -220,65 +205,97 @@ export function AuthProvider({ children }) {
     const normalized = normalizeEmail(email);
 
     if (cleanName.length < 2) throw new Error('Enter your full name.');
+    if (cleanName.length > 80) throw new Error('Keep your name under 80 characters.');
     if (!EMAIL_PATTERN.test(normalized)) throw new Error('Enter a valid email address.');
     if (String(password || '').length < 8) throw new Error('Password must be at least 8 characters.');
     if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       throw new Error('Password must include at least one letter and one number.');
     }
 
-    const accounts = await ensureDemoAccount();
-    if (accounts.some((account) => normalizeEmail(account.email) === normalized)) {
-      throw new Error('An account with this email already exists. Try signing in instead.');
-    }
-
-    const salt = generateSalt();
-    const passwordHash = await hashPassword(password, salt);
-    const account = {
-      id: createId('user'),
+    const cleanRole = String(role || '').trim().slice(0, 60) || DEFAULT_ROLE;
+    const createdAt = new Date().toISOString();
+    const profileData = {
       name: cleanName,
+      role: cleanRole,
       email: normalized,
-      role: String(role || '').trim() || 'Productivity Enthusiast',
-      passwordHash,
-      salt,
-      createdAt: new Date().toISOString(),
+      createdAt,
+      updatedAt: createdAt,
     };
 
-    saveAccounts([...accounts, account]);
-    persistSession(account.id, true);
-    const nextUser = toPublicUser(account);
-    setUser(nextUser);
-    return nextUser;
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      const credential = await createUserWithEmailAndPassword(auth, normalized, password);
+      pendingProfileRef.current = { uid: credential.user.uid, data: profileData };
+
+      try {
+        await updateFirebaseProfile(credential.user, { displayName: cleanName });
+      } catch (error) {
+        console.warn('DayTrack could not set the Firebase display name.', error);
+      }
+
+      try {
+        await setDoc(userDocRef(credential.user.uid), profileData, { merge: true });
+      } catch (error) {
+        console.warn('DayTrack could not save the new profile to Firestore.', error);
+      }
+
+      const nextUser = toPublicUser(credential.user, profileData);
+      setUser(nextUser);
+      return nextUser;
+    } catch (error) {
+      throw new Error(describeAuthError(error), { cause: error });
+    }
   }, []);
 
-  const updateProfile = useCallback(async (patch) => {
-    if (!user) throw new Error('You must be signed in to update your profile.');
-    const accounts = loadAccounts();
-    const index = accounts.findIndex((account) => account.id === user.id);
-    if (index === -1) throw new Error('Account not found on this device.');
-
-    const cleanName = patch.name !== undefined ? String(patch.name).trim() : accounts[index].name;
-    const cleanRole = patch.role !== undefined ? String(patch.role).trim() : accounts[index].role;
-    if (cleanName.length < 2) throw new Error('Name must be at least 2 characters.');
-    if (cleanRole.length > 60) throw new Error('Role must be 60 characters or fewer.');
-
-    const updated = {
-      ...accounts[index],
-      name: cleanName,
-      role: cleanRole || 'Productivity Enthusiast',
-    };
-    const nextAccounts = [...accounts];
-    nextAccounts[index] = updated;
-    saveAccounts(nextAccounts);
-
-    const nextUser = toPublicUser(updated);
-    setUser(nextUser);
-    return nextUser;
-  }, [user]);
-
-  const logout = useCallback(() => {
-    clearSessions();
-    setUser(null);
+  const logout = useCallback(async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      throw new Error(describeAuthError(error), { cause: error });
+    } finally {
+      pendingProfileRef.current = null;
+      setUser(null);
+    }
   }, []);
+
+  const updateProfile = useCallback(
+    async (patch) => {
+      const current = auth.currentUser;
+      if (!current || !user) throw new Error('You must be signed in to update your profile.');
+
+      const cleanName = patch.name !== undefined ? String(patch.name).trim() : user.name;
+      const cleanRole = patch.role !== undefined ? String(patch.role).trim() : user.role;
+
+      if (cleanName.length < 2) throw new Error('Name must be at least 2 characters.');
+      if (cleanName.length > 80) throw new Error('Keep your name under 80 characters.');
+      if (cleanRole.length > 60) throw new Error('Role must be 60 characters or fewer.');
+
+      const payload = {
+        name: cleanName,
+        role: cleanRole || DEFAULT_ROLE,
+        email: normalizeEmail(user.email),
+        createdAt: user.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      try {
+        await updateFirebaseProfile(current, { displayName: cleanName });
+        await setDoc(userDocRef(current.uid), payload, { merge: true });
+      } catch (error) {
+        if (String(error?.code || '').startsWith('auth/')) {
+          throw new Error(describeAuthError(error), { cause: error });
+        }
+        throw new Error(describeFirestoreError(error, 'Could not update your profile. Try again.'), {
+          cause: error,
+        });
+      }
+
+      const nextUser = { ...user, name: payload.name, role: payload.role };
+      setUser(nextUser);
+      return nextUser;
+    },
+    [user],
+  );
 
   const value = useMemo(
     () => ({

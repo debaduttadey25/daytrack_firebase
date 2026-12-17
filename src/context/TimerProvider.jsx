@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { TimerContext } from './timer-context';
 import { useAppData } from './data-context';
+import { useAuth } from './auth-context';
 import { clamp, formatDuration } from '../lib/dateUtils';
 import { BLOCK_CATEGORIES } from '../lib/constants';
-import { STORAGE_KEYS, readStorage, writeStorage } from '../lib/storage';
+import { getTimerStorageKey, readStorage, writeStorage } from '../lib/storage';
 
 const MODE_DEFAULTS = { focus: 45, break: 5 };
 
@@ -19,8 +20,8 @@ const DEFAULT_TIMER = {
   goalId: '',
 };
 
-function loadTimer() {
-  const stored = readStorage(STORAGE_KEYS.timer, null);
+function loadTimer(storageKey) {
+  const stored = readStorage(storageKey, null);
   if (!stored || typeof stored !== 'object') return { ...DEFAULT_TIMER };
 
   const mode = stored.mode === 'break' ? 'break' : 'focus';
@@ -52,12 +53,14 @@ function loadTimer() {
 
 export function TimerProvider({ children }) {
   const { addFocusSession } = useAppData();
-  const [timer, setTimer] = useState(loadTimer);
+  const { user } = useAuth();
+  const storageKey = getTimerStorageKey(user?.id);
+  const [timer, setTimer] = useState(() => loadTimer(storageKey));
   const finishedRef = useRef(null);
 
   useEffect(() => {
-    writeStorage(STORAGE_KEYS.timer, timer);
-  }, [timer]);
+    writeStorage(storageKey, timer);
+  }, [storageKey, timer]);
 
   useEffect(() => {
     if (!timer.running || !timer.endsAt) return undefined;

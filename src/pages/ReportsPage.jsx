@@ -485,7 +485,7 @@ export default function ReportsPage() {
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               history_edu
             </span>
-            Saved to this device
+            Synced to your account
           </span>
         </header>
 

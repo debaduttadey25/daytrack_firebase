@@ -8,6 +8,11 @@ export const STORAGE_KEYS = Object.freeze({
   loginDraft: 'daytrack.login-draft.v1',
 });
 
+/** Scope the local focus-timer draft to the signed-in user. */
+export function getTimerStorageKey(userId) {
+  return userId ? `${STORAGE_KEYS.timer}.${userId}` : STORAGE_KEYS.timer;
+}
+
 /**
  * Safely read and parse a JSON value from localStorage.
  * Returns the fallback when storage is blocked, empty, or corrupted.

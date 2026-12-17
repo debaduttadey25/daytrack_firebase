@@ -83,7 +83,15 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const { user, updateProfile, logout } = useAuth();
   const { theme, resolvedTheme, setTheme } = useTheme();
-  const { data, todayKey, updateSettings, resetData } = useAppData();
+  const {
+    data,
+    todayKey,
+    updateSettings,
+    resetData,
+    syncing,
+    lastSyncedAt,
+    saveError,
+  } = useAppData();
   const timer = useTimer();
 
   const settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
@@ -146,11 +154,26 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSignOut = () => {
-    logout();
-    toast.success('Signed out securely');
-    navigate('/login', { replace: true });
+  const handleSignOut = async () => {
+    try {
+      await logout();
+      toast.success('Signed out securely');
+      navigate('/login', { replace: true });
+    } catch (error) {
+      toast.error(error?.message || 'Could not sign out. Please try again.');
+    }
   };
+
+  const syncStatusLabel = syncing
+    ? 'Saving changes to Cloud Firestore…'
+    : saveError
+      ? saveError
+      : lastSyncedAt
+        ? `Synced to Cloud Firestore · ${new Date(lastSyncedAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}`
+        : 'Connected to Cloud Firestore';
 
   const handleThemeChange = (nextTheme) => {
     if (nextTheme === theme) return;
@@ -208,14 +231,15 @@ export default function SettingsPage() {
         <div>
           <h2 className="font-headline text-headline-md text-on-surface">Settings</h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Tune your workspace, targets, and appearance. Everything is stored on this device.
+            Tune your workspace, targets, and appearance. Changes sync to your account
+            automatically.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-tertiary/30 bg-tertiary/10 px-3 py-1 font-label text-label-sm text-tertiary">
           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-            lock
+            cloud_done
           </span>
-          Local-first · {displayTheme} theme active
+          Cloud synced · {displayTheme} theme active
         </span>
       </section>
 
@@ -335,7 +359,7 @@ export default function SettingsPage() {
                   className={`${INPUT} cursor-not-allowed opacity-70`}
                 />
                 <p className="mt-1.5 font-body text-body-sm text-on-surface-variant">
-                  Your email is your sign-in ID on this device and cannot be changed here.
+                  Your email is your sign-in ID and cannot be changed here.
                 </p>
               </div>
 
@@ -464,8 +488,27 @@ export default function SettingsPage() {
             icon="database"
             tone="primary"
             title="Data & Storage"
-            description="Your workspace lives in this browser. Export a backup before clearing site data."
+            description="Your workspace is stored in Cloud Firestore and synced across your signed-in devices."
           >
+            <p
+              aria-live="polite"
+              className={`flex items-start gap-2 rounded border px-3.5 py-2.5 font-body text-body-sm ${
+                saveError
+                  ? 'border-error/30 bg-error/10 text-error'
+                  : 'border-outline-variant bg-surface-container text-on-surface-variant'
+              }`}
+            >
+              <span
+                className={`material-symbols-outlined mt-0.5 text-[18px] ${
+                  saveError ? 'text-error' : syncing ? 'dt-spin text-primary' : 'text-tertiary'
+                }`}
+                aria-hidden="true"
+              >
+                {saveError ? 'cloud_off' : syncing ? 'sync' : 'cloud_done'}
+              </span>
+              <span>{syncStatusLabel}</span>
+            </p>
+
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
                 { label: 'Goals', value: storageSummary.goals },
@@ -619,7 +662,8 @@ export default function SettingsPage() {
               {[
                 { label: 'App', value: `${APP_NAME} · ${APP_TAGLINE}` },
                 { label: 'Version', value: '1.0.0' },
-                { label: 'Data location', value: 'This browser (local storage)' },
+                { label: 'Data location', value: 'Cloud Firestore (Firebase)' },
+                { label: 'Authentication', value: 'Firebase Authentication' },
                 { label: 'Workspace date', value: formatShortDate(fromDateKey(todayKey)) },
                 { label: 'Demo account', value: DEMO_ACCOUNT.email },
                 { label: 'Navigation pages', value: `${NAV_ITEMS.length} sections` },
@@ -633,8 +677,8 @@ export default function SettingsPage() {
               ))}
             </dl>
             <p className="font-body text-body-sm text-on-surface-variant">
-              No account data leaves this device. Clearing your browser storage removes your workspace
-              permanently, so keep a JSON backup if it matters.
+              Your workspace is stored in your Firebase account and protected by per-user Firestore
+              security rules. Keep a JSON backup if you plan to reset your data.
             </p>
           </SettingsCard>
         </div>
@@ -644,7 +688,7 @@ export default function SettingsPage() {
         <ConfirmDialog
           open
           title="Reset workspace to demo data?"
-          description="This replaces all goals, timetable blocks, focus sessions, reflections, and settings with the original demo workspace. Export a backup first if you want to keep your data."
+          description="This replaces all goals, timetable blocks, focus sessions, reflections, and settings in your cloud workspace with the original demo workspace. Export a backup first if you want to keep your data."
           confirmLabel="Reset Data"
           cancelLabel="Cancel"
           onConfirm={handleConfirmReset}

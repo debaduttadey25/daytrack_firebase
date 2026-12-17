@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import toast from 'react-hot-toast';
 import { DataContext } from './data-context';
-import { BLOCK_CATEGORIES, DATA_VERSION, DEFAULT_SETTINGS, GOAL_CATEGORIES, PRIORITIES } from '../lib/constants';
+import { useAuth } from './auth-context';
+import { db } from '../firebase';
+import {
+  BLOCK_CATEGORIES,
+  DATA_VERSION,
+  DEFAULT_SETTINGS,
+  GOAL_CATEGORIES,
+  PRIORITIES,
+} from '../lib/constants';
 import { clamp, createId, formatTime12, fromDateKey, toDateKey } from '../lib/dateUtils';
+import { describeFirestoreError } from '../lib/firebaseErrors';
 import {
   buildNotifications,
   computeDayMetrics,
@@ -13,13 +24,17 @@ import {
   validateBlockWindow,
 } from '../lib/metrics';
 import { createSeedData } from '../lib/seed';
-import { STORAGE_KEYS, readStorage, writeStorage } from '../lib/storage';
 
 const VALID_BLOCK_STATUSES = ['completed', 'in-progress', 'upcoming', 'missed'];
 const MAX_TEXT = 2000;
+const SAVE_DEBOUNCE_MS = 250;
 
 function cleanText(value, max = 280) {
   return String(value ?? '').trim().slice(0, max);
+}
+
+function workspaceDocRef(userId) {
+  return doc(db, 'users', userId, 'workspace', 'main');
 }
 
 function sanitizeGoal(goal, fallbackDate) {
@@ -54,7 +69,9 @@ function sanitizeBlock(block, fallbackDate) {
   return {
     id: String(block.id),
     title: cleanText(block.title, 120) || 'Untitled block',
-    category: BLOCK_CATEGORIES.includes(block.category) ? block.category : cleanText(block.category, 40) || 'Deep Work',
+    category: BLOCK_CATEGORIES.includes(block.category)
+      ? block.category
+      : cleanText(block.category, 40) || 'Deep Work',
     date: /^\d{4}-\d{2}-\d{2}$/.test(block.date) ? block.date : fallbackDate,
     startTime: /^\d{2}:\d{2}$/.test(block.startTime || '') ? block.startTime : '09:00',
     durationMin,
@@ -81,15 +98,19 @@ function normalizeData(raw) {
   const seed = createSeedData();
   if (!raw || typeof raw !== 'object' || raw.version !== DATA_VERSION) return seed;
 
-  const fallbackDate = seed.meta.seedDate;
+  const fallbackDate = raw.meta?.seedDate || seed.meta.seedDate;
   const goals = Array.isArray(raw.goals)
-    ? raw.goals.filter((goal) => goal && goal.id && goal.date).map((goal) => sanitizeGoal(goal, fallbackDate))
+    ? raw.goals
+        .filter((goal) => goal && goal.id && goal.date)
+        .map((goal) => sanitizeGoal(goal, fallbackDate))
     : [];
   const blocks = Array.isArray(raw.blocks)
     ? raw.blocks.filter((block) => block && block.id).map((block) => sanitizeBlock(block, fallbackDate))
     : [];
   const focusSessions = Array.isArray(raw.focusSessions)
-    ? raw.focusSessions.filter((session) => session && session.id).map((session) => sanitizeSession(session, fallbackDate))
+    ? raw.focusSessions
+        .filter((session) => session && session.id)
+        .map((session) => sanitizeSession(session, fallbackDate))
     : [];
 
   return {
@@ -99,7 +120,10 @@ function normalizeData(raw) {
     focusSessions,
     reflections: raw.reflections && typeof raw.reflections === 'object' ? raw.reflections : {},
     history: raw.history && typeof raw.history === 'object' ? raw.history : seed.history,
-    settings: { ...DEFAULT_SETTINGS, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
+    },
     readNotificationIds: Array.isArray(raw.readNotificationIds)
       ? raw.readNotificationIds.filter((id) => typeof id === 'string')
       : [],
@@ -107,32 +131,210 @@ function normalizeData(raw) {
   };
 }
 
-function loadInitialData() {
-  const stored = readStorage(STORAGE_KEYS.data, null);
-  if (!stored) return createSeedData();
-  return normalizeData(stored);
+function serializeData(data, updatedAt = Date.now()) {
+  return { ...data, updatedAt };
 }
 
 export function DataProvider({ children }) {
-  const [data, setData] = useState(loadInitialData);
-  const [todayKey, setTodayKey] = useState(() => toDateKey());
-  const dataRef = useRef(data);
+  const { user } = useAuth();
+  const userId = user?.id || null;
 
-  const commit = useCallback((updater) => {
-    const previous = dataRef.current;
-    const next = typeof updater === 'function' ? updater(previous) : updater;
-    dataRef.current = next;
-    setData(next);
-    return next;
+  const [data, setData] = useState(() => createSeedData());
+  const [todayKey, setTodayKey] = useState(() => toDateKey());
+  const [hydratedUid, setHydratedUid] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [saveError, setSaveError] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const dataRef = useRef(data);
+  const activeUidRef = useRef(null);
+  const previousUidRef = useRef(null);
+  const dirtyRef = useRef(false);
+  const pendingSaveRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const changeVersionRef = useRef(0);
+  const inFlightRef = useRef(0);
+
+  const clearSaveTimer = useCallback(() => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
   }, []);
 
-  // Persist every change locally.
+  const flushSave = useCallback(() => {
+    clearSaveTimer();
+    const next = pendingSaveRef.current;
+    const uid = activeUidRef.current;
+    if (!next || !uid) return;
+
+    pendingSaveRef.current = null;
+    const version = changeVersionRef.current;
+    const payload = serializeData(next);
+    inFlightRef.current += 1;
+
+    setDoc(workspaceDocRef(uid), payload)
+      .then(() => {
+        inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+        if (activeUidRef.current !== uid) return;
+        if (version !== changeVersionRef.current) return;
+        dirtyRef.current = false;
+        setSyncing(false);
+        setSaveError(null);
+        setLastSyncedAt(new Date().toISOString());
+      })
+      .catch((error) => {
+        inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+        if (activeUidRef.current !== uid) return;
+        if (version !== changeVersionRef.current) return;
+        dirtyRef.current = false;
+        setSyncing(false);
+        const message = describeFirestoreError(
+          error,
+          'Could not save your workspace to Cloud Firestore. Check your connection and try again.',
+        );
+        setSaveError({ uid, message });
+        toast.error(message);
+      });
+  }, [clearSaveTimer]);
+
+  const scheduleSave = useCallback(
+    (next) => {
+      const uid = activeUidRef.current;
+      if (!uid) return;
+      changeVersionRef.current += 1;
+      dirtyRef.current = true;
+      pendingSaveRef.current = next;
+      setSyncing(true);
+      clearSaveTimer();
+      saveTimerRef.current = window.setTimeout(flushSave, SAVE_DEBOUNCE_MS);
+    },
+    [clearSaveTimer, flushSave],
+  );
+
+  const commit = useCallback(
+    (updater) => {
+      const previous = dataRef.current;
+      const next = typeof updater === 'function' ? updater(previous) : updater;
+      dataRef.current = next;
+      setData(next);
+      scheduleSave(next);
+      return next;
+    },
+    [scheduleSave],
+  );
+
+  /* --------------------------- Cloud Firestore sync ---------------------- */
+
   useEffect(() => {
-    const saved = writeStorage(STORAGE_KEYS.data, data);
-    if (!saved) {
-      console.warn('DayTrack could not persist data to localStorage. Storage may be full or blocked.');
+    const userChanged = previousUidRef.current !== userId;
+    activeUidRef.current = userId;
+
+    if (userChanged) {
+      previousUidRef.current = userId;
+      changeVersionRef.current += 1;
+      dirtyRef.current = false;
+      pendingSaveRef.current = null;
+      inFlightRef.current = 0;
+      clearSaveTimer();
     }
-  }, [data]);
+
+    if (!userId) return undefined;
+
+    let cancelled = false;
+    let seeded = false;
+    let hydrated = false;
+
+    const applyRemote = (raw) => {
+      const normalized = normalizeData(raw);
+      if (JSON.stringify(normalized) === JSON.stringify(dataRef.current)) return;
+      dataRef.current = normalized;
+      setData(normalized);
+    };
+
+    const unsubscribe = onSnapshot(
+      workspaceDocRef(userId),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (cancelled || activeUidRef.current !== userId) return;
+
+        // Local writes that have not reached the server yet always win until
+        // they are acknowledged, so ignore optimistic/echo snapshots.
+        if (snapshot.metadata.hasPendingWrites) {
+          // A reload while offline replays queued writes from the local cache;
+          // hydrate from that cached copy instead of waiting for the server.
+          if (!hydrated && snapshot.exists()) {
+            hydrated = true;
+            applyRemote(snapshot.data());
+            setHydratedUid(userId);
+            setLoadError(null);
+            setSyncing(true);
+          }
+          return;
+        }
+        if (dirtyRef.current || pendingSaveRef.current !== null) return;
+
+        if (snapshot.exists()) {
+          const raw = snapshot.data();
+          hydrated = true;
+          applyRemote(raw);
+          setHydratedUid(userId);
+          setLoadError(null);
+          setSyncing(false);
+          setLastSyncedAt(
+            typeof raw.updatedAt === 'number'
+              ? new Date(raw.updatedAt).toISOString()
+              : new Date().toISOString(),
+          );
+        } else if (!seeded) {
+          seeded = true;
+          hydrated = true;
+          const seed = createSeedData();
+          dataRef.current = seed;
+          setData(seed);
+          setHydratedUid(userId);
+          setLoadError(null);
+          setSyncing(true);
+
+          const version = changeVersionRef.current;
+          inFlightRef.current += 1;
+          setDoc(workspaceDocRef(userId), serializeData(seed))
+            .then(() => {
+              inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+              if (cancelled || activeUidRef.current !== userId) return;
+              if (version !== changeVersionRef.current) return;
+              setSyncing(false);
+              setLastSyncedAt(new Date().toISOString());
+            })
+            .catch((error) => {
+              inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+              if (cancelled || activeUidRef.current !== userId) return;
+              const message = describeFirestoreError(
+                error,
+                'Could not create your workspace in Cloud Firestore. Check your connection and try again.',
+              );
+              setSyncing(false);
+              setLoadError({ uid: userId, message });
+            });
+        }
+      },
+      (error) => {
+        if (cancelled || activeUidRef.current !== userId) return;
+        const message = describeFirestoreError(
+          error,
+          'Could not load your workspace from Cloud Firestore. Check your connection and try again.',
+        );
+        setLoadError({ uid: userId, message });
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [userId, retryToken, clearSaveTimer]);
 
   // Refresh the logical "today" if the app stays open across midnight.
   useEffect(() => {
@@ -145,20 +347,23 @@ export function DataProvider({ children }) {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Keep multiple open tabs in sync.
+  // Flush any debounced save when the page is hidden or closed.
   useEffect(() => {
-    const handleStorage = (event) => {
-      if (event.key !== STORAGE_KEYS.data || !event.newValue) return;
-      try {
-        const next = normalizeData(JSON.parse(event.newValue));
-        dataRef.current = next;
-        setData(next);
-      } catch {
-        // Ignore malformed writes from other contexts.
-      }
+    const handleHide = () => {
+      if (pendingSaveRef.current) flushSave();
     };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('pagehide', handleHide);
+    document.addEventListener('visibilitychange', handleHide);
+    return () => {
+      window.removeEventListener('pagehide', handleHide);
+      document.removeEventListener('visibilitychange', handleHide);
+    };
+  }, [flushSave]);
+
+  const retrySync = useCallback(() => {
+    setLoadError(null);
+    setSaveError(null);
+    setRetryToken((value) => value + 1);
   }, []);
 
   /* ------------------------------- Goals -------------------------------- */
@@ -317,8 +522,9 @@ export function DataProvider({ children }) {
         if (!existing) throw new Error('This time block no longer exists.');
 
         const durationMin = clamp(Number(patch.durationMin ?? existing.durationMin) || 60, 15, 480);
-        const startTime =
-          /^\d{2}:\d{2}$/.test(patch.startTime || '') ? patch.startTime : existing.startTime;
+        const startTime = /^\d{2}:\d{2}$/.test(patch.startTime || '')
+          ? patch.startTime
+          : existing.startTime;
         const windowError = validateBlockWindow(startTime, durationMin);
         if (windowError) throw new Error(windowError);
 
@@ -446,12 +652,19 @@ export function DataProvider({ children }) {
 
   const today = useMemo(() => fromDateKey(todayKey), [todayKey]);
   const metrics = useMemo(() => computeDayMetrics(data, todayKey), [data, todayKey]);
-  const weeklySeries = useMemo(() => getWeeklySeries(data, todayKey, metrics), [data, todayKey, metrics]);
+  const weeklySeries = useMemo(
+    () => getWeeklySeries(data, todayKey, metrics),
+    [data, todayKey, metrics],
+  );
   const notifications = useMemo(() => buildNotifications(metrics), [metrics]);
   const unreadNotifications = useMemo(() => {
     const read = new Set(data.readNotificationIds || []);
     return notifications.filter((notification) => !read.has(notification.id));
   }, [notifications, data.readNotificationIds]);
+
+  const loading = Boolean(userId) && hydratedUid !== userId;
+  const activeLoadError = loadError && loadError.uid === userId ? loadError.message : null;
+  const activeSaveError = saveError && saveError.uid === userId ? saveError.message : null;
 
   const value = useMemo(
     () => ({
@@ -478,6 +691,12 @@ export function DataProvider({ children }) {
       updateSettings,
       markNotificationsRead,
       resetData,
+      loading,
+      loadError: activeLoadError,
+      saveError: activeSaveError,
+      syncing,
+      lastSyncedAt,
+      retrySync,
     }),
     [
       data,
@@ -501,6 +720,12 @@ export function DataProvider({ children }) {
       updateSettings,
       markNotificationsRead,
       resetData,
+      loading,
+      activeLoadError,
+      activeSaveError,
+      syncing,
+      lastSyncedAt,
+      retrySync,
     ],
   );
 

@@ -296,7 +296,7 @@ export default function LoginPage() {
           </div>
 
           <p className="font-body text-body-sm text-on-surface-variant">
-            Local-first by design · Your workspace stays on this device.
+            Cloud-synced by design · Your workspace follows your account.
           </p>
         </section>
 
@@ -363,7 +363,7 @@ export default function LoginPage() {
               <p className="mt-1.5 font-body text-body-md text-on-surface-variant">
                 {isSignIn
                   ? 'Sign in to pick up your goals, timetable, and focus streak.'
-                  : 'Create a local workspace. It takes less than a minute.'}
+                  : 'Create your account and sync your workspace across devices. It takes less than a minute.'}
               </p>
             </div>
 
@@ -614,8 +614,9 @@ export default function LoginPage() {
                 shield
               </span>
               <p>
-                Local-first workspace. Passwords are salted and hashed before storage on this device
-                — nothing is sent to a server.
+                Your workspace is synced securely with Firebase and protected by per-user security
+                rules. Sign-in credentials are managed by Firebase Authentication and never stored
+                in this browser.
               </p>
             </div>
           </div>
