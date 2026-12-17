@@ -5,6 +5,7 @@ import { DataContext } from './data-context';
 import { useAuth } from './auth-context';
 import { db } from '../firebase';
 import {
+  AI_CHAT_DAILY_FREE_LIMIT,
   BLOCK_CATEGORIES,
   DATA_VERSION,
   DEFAULT_SETTINGS,
@@ -111,6 +112,28 @@ function sanitizeBlock(block, fallbackDate) {
   };
 }
 
+function sanitizeAiChat(chat) {
+  const messages = Array.isArray(chat.messages)
+    ? chat.messages
+        .slice(0, 40)
+        .map((message) => ({
+          role: message?.role === 'assistant' ? 'assistant' : 'user',
+          text: cleanText(message?.text, 4000),
+        }))
+        .filter((message) => message.text)
+    : [];
+
+  return {
+    id: String(chat.id),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(chat.date || '') ? chat.date : toDateKey(),
+    blockId: chat.blockId ? String(chat.blockId) : null,
+    blockTitle: cleanText(chat.blockTitle, 120) || 'AI chat',
+    blockMeta: cleanText(chat.blockMeta, 240),
+    messages,
+    createdAt: chat.createdAt || new Date().toISOString(),
+  };
+}
+
 function sanitizeSession(session, fallbackDate) {
   return {
     id: String(session.id),
@@ -140,12 +163,19 @@ function normalizeData(raw) {
         .filter((session) => session && session.id)
         .map((session) => sanitizeSession(session, fallbackDate))
     : [];
+  const aiChats = Array.isArray(raw.aiChats)
+    ? raw.aiChats
+        .filter((chat) => chat && chat.id)
+        .map((chat) => sanitizeAiChat(chat))
+        .filter((chat) => chat.messages.length > 0)
+    : [];
 
   return {
     version: DATA_VERSION,
     goals,
     blocks,
     focusSessions,
+    aiChats,
     reflections: raw.reflections && typeof raw.reflections === 'object' ? raw.reflections : {},
     history: raw.history && typeof raw.history === 'object' ? raw.history : {},
     settings: {
@@ -654,6 +684,67 @@ export function DataProvider({ children }) {
     [commit],
   );
 
+  /* ------------------------------- AI chats ------------------------------ */
+
+  const saveAiChat = useCallback(
+    (input) => {
+      const messages = Array.isArray(input?.messages)
+        ? input.messages
+            .slice(0, 40)
+            .map((message) => ({
+              role: message?.role === 'assistant' ? 'assistant' : 'user',
+              text: cleanText(message?.text, 4000),
+            }))
+            .filter((message) => message.text)
+        : [];
+
+      if (!messages.some((message) => message.role === 'assistant')) {
+        throw new Error('Wait for the AI response before saving this chat.');
+      }
+
+      const next = commit((previous) => {
+        const isPro = previous.settings?.plan === 'pro';
+        const savedToday = (previous.aiChats || []).filter(
+          (chat) => chat.date === todayKey,
+        ).length;
+
+        if (!isPro && savedToday >= AI_CHAT_DAILY_FREE_LIMIT) {
+          throw new Error(
+            `Free plan allows ${AI_CHAT_DAILY_FREE_LIMIT} saved AI chats per day. Upgrade to Pro for unlimited saved chats.`,
+          );
+        }
+
+        const chat = {
+          id: createId('ai'),
+          date: todayKey,
+          blockId: input?.blockId ? String(input.blockId) : null,
+          blockTitle: cleanText(input?.blockTitle, 120) || 'AI chat',
+          blockMeta: cleanText(input?.blockMeta, 240),
+          messages,
+          createdAt: new Date().toISOString(),
+        };
+
+        return {
+          ...previous,
+          aiChats: [chat, ...(previous.aiChats || [])],
+        };
+      });
+
+      return next.aiChats[0];
+    },
+    [commit, todayKey],
+  );
+
+  const deleteAiChat = useCallback(
+    (id) => {
+      return commit((previous) => ({
+        ...previous,
+        aiChats: (previous.aiChats || []).filter((chat) => chat.id !== id),
+      }));
+    },
+    [commit],
+  );
+
   /* --------------------------- Reflections & settings -------------------- */
 
   const saveReflection = useCallback(
@@ -687,6 +778,9 @@ export function DataProvider({ children }) {
         }
         if (patch.notificationsEnabled !== undefined) {
           nextSettings.notificationsEnabled = Boolean(patch.notificationsEnabled);
+        }
+        if (patch.plan !== undefined) {
+          nextSettings.plan = patch.plan === 'pro' ? 'pro' : 'free';
         }
         return { ...previous, settings: nextSettings };
       });
@@ -757,6 +851,8 @@ export function DataProvider({ children }) {
   const value = useMemo(
     () => ({
       data,
+      settings: data.settings || DEFAULT_SETTINGS,
+      aiChats: Array.isArray(data.aiChats) ? data.aiChats : [],
       todayKey,
       today,
       metrics,
@@ -775,6 +871,8 @@ export function DataProvider({ children }) {
       toggleBlock,
       moveBlock,
       deleteBlock,
+      saveAiChat,
+      deleteAiChat,
       saveReflection,
       updateSettings,
       markNotificationsRead,
@@ -805,6 +903,8 @@ export function DataProvider({ children }) {
       toggleBlock,
       moveBlock,
       deleteBlock,
+      saveAiChat,
+      deleteAiChat,
       saveReflection,
       updateSettings,
       markNotificationsRead,

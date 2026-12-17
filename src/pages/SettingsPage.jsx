@@ -197,6 +197,16 @@ export default function SettingsPage() {
     toast.success(next ? 'Notifications turned on' : 'Notifications muted');
   };
 
+  const handlePlanChange = (plan) => {
+    if ((settings.plan || 'free') === plan) return;
+    updateSettings({ plan });
+    toast.success(
+      plan === 'pro'
+        ? 'Pro plan enabled — unlimited saved AI chats'
+        : 'Free plan enabled — up to 4 saved AI chats per day',
+    );
+  };
+
   const handleExport = () => {
     try {
       const payload = {
@@ -650,6 +660,76 @@ export default function SettingsPage() {
                   aria-hidden="true"
                 />
               </button>
+            </div>
+          </SettingsCard>
+
+          {/* Plan */}
+          <SettingsCard
+            icon="workspace_premium"
+            tone="tertiary"
+            title="Plan & AI"
+            description="Free accounts can save up to 4 AI chats per day. Pro saves unlimited chats."
+          >
+            <div role="radiogroup" aria-label="Workspace plan" className="flex flex-col gap-2.5">
+              {[
+                {
+                  value: 'free',
+                  label: 'Free',
+                  icon: 'person',
+                  description: 'Up to 4 saved AI chats per day.',
+                },
+                {
+                  value: 'pro',
+                  label: 'Pro',
+                  icon: 'workspace_premium',
+                  description: 'Unlimited saved AI chats every day.',
+                },
+              ].map((option) => {
+                const active = settings.plan === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => handlePlanChange(option.value)}
+                    className={`flex items-start gap-3 rounded border p-3.5 text-left transition-colors duration-150 ${
+                      active
+                        ? 'border-primary/50 bg-primary/10'
+                        : 'border-outline-variant bg-surface-container hover:border-outline hover:bg-surface-container-high/60'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded ${
+                        active
+                          ? 'bg-primary/20 text-primary'
+                          : 'bg-surface-container-high text-on-surface-variant'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">{option.icon}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-label text-label-lg font-semibold text-on-surface">
+                          {option.label}
+                        </span>
+                        {active ? (
+                          <span
+                            className="material-symbols-outlined text-[18px] text-primary"
+                            aria-hidden="true"
+                          >
+                            check_circle
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block font-body text-body-sm text-on-surface-variant">
+                        {option.description}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </SettingsCard>
 
