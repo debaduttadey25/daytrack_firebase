@@ -49,7 +49,7 @@ export default function Modal({
       aria-modal="true"
       aria-labelledby={labelledBy}
       className={classNames(
-        'dt-dialog m-auto w-[calc(100vw-2rem)] rounded-lg border border-outline-variant bg-surface-container p-0 text-on-surface shadow-2xl',
+        'dt-dialog m-auto w-[calc(100vw-2rem)] rounded-2xl border border-outline-variant bg-surface-container-low p-0 text-on-surface shadow-[0_32px_90px_-24px_rgba(0,0,0,0.8)]',
         className,
       )}
       onClick={(event) => {

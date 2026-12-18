@@ -11,16 +11,16 @@ export default function EmptyState({
   return (
     <div
       className={classNames(
-        'flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-outline-variant bg-surface-container/50 text-center',
-        compact ? 'px-4 py-6' : 'px-6 py-10',
+        'flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-outline-variant bg-surface-container/40 text-center',
+        compact ? 'px-4 py-7' : 'px-6 py-11',
         className,
       )}
     >
       <span
-        className="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant bg-surface-container-high text-on-surface-variant"
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-outline-variant bg-surface-container-high text-on-surface-variant"
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[22px]">{icon}</span>
+        <span className="material-symbols-outlined text-[21px]">{icon}</span>
       </span>
       <div className="max-w-sm">
         <h3 className="font-headline text-title-md text-on-surface">{title}</h3>

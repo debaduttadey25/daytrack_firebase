@@ -346,7 +346,7 @@ export default function Select({
     <div
       ref={panelRef}
       data-placement={placement}
-      className="dt-select-panel overflow-y-auto overscroll-contain rounded-md border border-outline-variant bg-surface-container-high p-1.5 shadow-2xl"
+      className="dt-select-panel overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface-container-high p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]"
       style={
         panelStyle || {
           position: 'fixed',
@@ -394,7 +394,7 @@ export default function Select({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => selectOption(option)}
               className={classNames(
-                'flex select-none items-center justify-between gap-3 rounded px-2.5 py-2 font-body text-body-md transition-colors duration-100',
+                'flex select-none items-center justify-between gap-3 rounded-lg px-2.5 py-2 font-body text-body-md transition-colors duration-100',
                 option.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer',
                 isSelected
                   ? 'bg-primary/15 font-medium text-primary'
@@ -431,7 +431,7 @@ export default function Select({
         className={classNames(
           INPUT,
           invalid ? INPUT_ERROR : '',
-          isOpen ? 'border-primary ring-2 ring-primary/25' : '',
+          isOpen ? 'border-primary ring-4 ring-primary/12' : '',
           'relative flex items-center justify-between gap-2 pr-10 text-left',
           className,
         )}

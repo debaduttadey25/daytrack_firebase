@@ -34,13 +34,16 @@ function FullScreenLoader({ label = 'Loading your workspace…' }) {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface font-body text-on-surface antialiased"
+      className="dt-app-bg flex min-h-screen flex-col items-center justify-center gap-4 bg-surface font-body text-on-surface antialiased"
     >
-      <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
-        <span className="material-symbols-outlined text-[26px]" aria-hidden="true">
-          bolt
+      <div className="relative">
+        <span className="dt-icon-tile flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-container to-secondary-container text-white">
+          <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
+            bolt
+          </span>
         </span>
-      </span>
+        <span className="absolute -inset-3 -z-10 rounded-[24px] bg-primary/20 blur-xl" aria-hidden="true" />
+      </div>
       <div className="flex items-center gap-2 font-body text-body-md text-on-surface-variant">
         <span className="material-symbols-outlined dt-spin text-[18px]" aria-hidden="true">
           progress_activity
@@ -65,9 +68,9 @@ function WorkspaceSyncError({ message, onRetry, onSignOut }) {
       role="alert"
       className="flex min-h-screen items-center justify-center bg-surface p-4 font-body text-on-surface antialiased sm:p-6"
     >
-      <div className="dt-slide-up w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-low p-6 shadow-2xl sm:p-8">
+      <div className="dt-card dt-slide-up w-full max-w-md rounded-2xl border border-outline-variant bg-surface-container-low p-6 sm:p-8">
         <span
-          className="flex h-12 w-12 items-center justify-center rounded-lg bg-error/15 text-error"
+          className="flex h-12 w-12 items-center justify-center rounded-xl bg-error/12 text-error"
           aria-hidden="true"
         >
           <span className="material-symbols-outlined text-[26px]">cloud_off</span>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import EmptyState from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
 import ProgressRing from '../components/ui/ProgressRing';
 import { useAppData } from '../context/data-context';
 import {
@@ -24,6 +25,7 @@ import {
   CARD,
   INPUT,
   LABEL,
+  TILE,
   TONE_BUBBLE,
   TONE_TEXT,
 } from '../lib/ui';
@@ -45,9 +47,9 @@ const ACTUAL_BARS = {
 
 function StatTile({ icon, tone, label, value, hint }) {
   return (
-    <div className="flex items-start gap-3 rounded border border-outline-variant bg-surface-container p-3.5">
+    <div className={`${TILE} flex items-start gap-3 p-4 transition-colors duration-150 hover:border-primary/30`}>
       <span
-        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded ${
+        className={`dt-icon-tile mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
           TONE_BUBBLE[tone] || TONE_BUBBLE.primary
         }`}
         aria-hidden="true"
@@ -56,7 +58,7 @@ function StatTile({ icon, tone, label, value, hint }) {
       </span>
       <div className="min-w-0">
         <p className="font-label text-label-md text-on-surface-variant">{label}</p>
-        <p className="mt-0.5 break-words font-headline text-title-lg tabular-nums text-on-surface">
+        <p className="mt-1 break-words font-headline text-title-lg tabular-nums text-on-surface">
           {value}
         </p>
         <p className="mt-0.5 font-body text-body-sm tabular-nums text-on-surface-variant">{hint}</p>
@@ -119,10 +121,13 @@ function ReflectionForm({ dateKey, initial, onSave }) {
           const value = values[field.name];
           const fieldId = `reflection-${field.name}`;
           return (
-            <div key={field.name} className="flex flex-col">
-              <label htmlFor={fieldId} className={`${LABEL} flex items-center gap-1.5`}>
+            <div
+              key={field.name}
+              className="flex flex-col rounded-[14px] border border-outline-variant/70 bg-surface-container-lowest/40 p-4"
+            >
+              <label htmlFor={fieldId} className={`${LABEL} flex items-start gap-2 pr-2`}>
                 <span
-                  className={`material-symbols-outlined text-[18px] ${
+                  className={`material-symbols-outlined mt-px text-[18px] ${
                     TONE_TEXT[field.tone] || TONE_TEXT.primary
                   }`}
                   aria-hidden="true"
@@ -138,9 +143,9 @@ function ReflectionForm({ dateKey, initial, onSave }) {
                 placeholder={field.placeholder}
                 value={value}
                 onChange={(event) => setField(field.name, event.target.value)}
-                className={`${INPUT} min-h-[112px] resize-y leading-5`}
+                className={`${INPUT} min-h-[118px] resize-y leading-5`}
               />
-              <span className="mt-1 text-right font-mono text-[10px] tabular-nums text-on-surface-variant">
+              <span className="mt-1.5 text-right font-mono text-[10px] tabular-nums text-on-surface-variant">
                 {value.length} / 2000
               </span>
             </div>
@@ -148,7 +153,7 @@ function ReflectionForm({ dateKey, initial, onSave }) {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/80 pt-4">
         <p className="flex items-center gap-1.5 font-body text-body-sm text-on-surface-variant" role="status">
           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
             {updatedAt ? 'cloud_done' : 'edit_note'}
@@ -205,61 +210,68 @@ export default function ReportsPage() {
 
   return (
     <div className="dt-fade-in flex flex-col gap-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-headline text-headline-md text-on-surface">Daily Performance Report</h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            {formatFullDate(today)} · A clear-eyed look at how today actually went.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="font-body text-body-sm tabular-nums text-on-surface-variant">
-            {hasGeneratedAt
-              ? `Saved at ${formatTimeFromDate(generatedAt)} · snapshot ${savedReport.score}%`
-              : 'No saved snapshot for today yet'}
-          </span>
-          <button
-            type="button"
-            onClick={handleGenerate}
-            disabled={refreshing}
-            className={BTN_PRIMARY}
-          >
-            <span
-              className={`material-symbols-outlined text-[18px] ${refreshing ? 'dt-spin' : ''}`}
-              aria-hidden="true"
-            >
-              {refreshing ? 'progress_activity' : 'autorenew'}
+      <PageHeader
+        eyebrow="Daily review"
+        title="Daily Performance Report"
+        description={`${formatFullDate(today)} · A clear-eyed look at how today actually went.`}
+        actions={
+          <>
+            <span className="hidden font-body text-body-sm tabular-nums text-on-surface-variant xl:inline">
+              {hasGeneratedAt
+                ? `Saved at ${formatTimeFromDate(generatedAt)} · snapshot ${savedReport.score}%`
+                : 'No saved snapshot for today yet'}
             </span>
-            {refreshing ? 'Refreshing…' : 'Generate Report'}
-          </button>
-        </div>
-      </section>
+            <button
+              type="button"
+              onClick={handleGenerate}
+              disabled={refreshing}
+              className={BTN_PRIMARY}
+            >
+              <span
+                className={`material-symbols-outlined text-[18px] ${refreshing ? 'dt-spin' : ''}`}
+                aria-hidden="true"
+              >
+                {refreshing ? 'progress_activity' : 'autorenew'}
+              </span>
+              {refreshing ? 'Refreshing…' : 'Generate Report'}
+            </button>
+          </>
+        }
+      />
 
       {/* Score + stats */}
       <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-12">
         <section
           aria-label="Productivity score"
-          className={`${CARD} flex flex-col items-center justify-between gap-4 p-5 xl:col-span-4`}
+          className={`${CARD} relative flex flex-col items-center justify-between gap-5 overflow-hidden p-5 xl:col-span-4`}
         >
-          <header className="flex w-full items-center justify-between gap-2">
+          <div
+            className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-primary-container/10 blur-3xl"
+            aria-hidden="true"
+          />
+          <header className="relative flex w-full items-center justify-between gap-2">
             <h3 className="font-headline text-title-lg text-on-surface">Productivity Score</h3>
-            <span className="font-label text-label-sm text-on-surface-variant">Weighted</span>
+            <span className="rounded-full border border-outline-variant bg-surface-container px-2.5 py-1 font-label text-label-sm text-on-surface-variant">
+              Weighted
+            </span>
           </header>
 
           <ProgressRing
             value={metrics.score}
-            className="h-44 w-44"
+            className="relative h-48 w-48"
             stroke={11}
             color={RING_COLORS[band.tone] || RING_COLORS.primary}
             label={`Productivity score ${metrics.score} out of 100: ${band.label}`}
           >
-            <span className="font-display text-headline-lg tabular-nums text-on-surface">
+            <span className="font-display text-[38px] font-bold leading-none tracking-tight tabular-nums text-on-surface">
               {metrics.score}%
             </span>
-            <span className="mt-1 font-label text-label-sm text-on-surface-variant">today</span>
+            <span className="mt-2 font-label text-label-sm uppercase tracking-[0.16em] text-on-surface-variant">
+              today
+            </span>
           </ProgressRing>
 
-          <div className="flex w-full flex-col items-center gap-2 text-center">
+          <div className="relative flex w-full flex-col items-center gap-2 text-center">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-label text-label-md ${
                 TONE_BUBBLE[band.tone] || TONE_BUBBLE.primary
@@ -365,8 +377,11 @@ export default function ReportsPage() {
                 Generated from your goals, blocks, and focus sessions
               </p>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded bg-secondary/15 text-secondary" aria-hidden="true">
-              <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+            <span
+              className="dt-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px] bg-secondary/15 text-secondary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[21px]">auto_awesome</span>
             </span>
           </header>
 
@@ -374,10 +389,10 @@ export default function ReportsPage() {
             {insights.map((insight, index) => (
               <li
                 key={`${insight.icon}-${index}`}
-                className="flex items-start gap-3 rounded border border-outline-variant bg-surface-container p-3"
+                className={`${TILE} flex items-start gap-3 p-3.5`}
               >
                 <span
-                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
                     TONE_BUBBLE[insight.tone] || TONE_BUBBLE.primary
                   }`}
                   aria-hidden="true"
@@ -401,8 +416,11 @@ export default function ReportsPage() {
                 How closely did time spent match your time blocks?
               </p>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded bg-primary/15 text-primary" aria-hidden="true">
-              <span className="material-symbols-outlined text-[20px]">compare_arrows</span>
+            <span
+              className="dt-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px] bg-primary/15 text-primary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[21px]">compare_arrows</span>
             </span>
           </header>
 
@@ -427,13 +445,10 @@ export default function ReportsPage() {
                 const showActual = block.status !== 'upcoming';
 
                 return (
-                  <li
-                    key={block.id}
-                    className="rounded border border-outline-variant bg-surface-container p-3.5"
-                  >
+                  <li key={block.id} className={`${TILE} p-4`}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="break-words font-title text-title-md text-on-surface">
+                        <p className="break-words font-title text-title-md font-semibold text-on-surface">
                           {block.title}
                         </p>
                         <p className="mt-0.5 font-body text-body-sm tabular-nums text-on-surface-variant">
@@ -444,7 +459,7 @@ export default function ReportsPage() {
                       <span className={`${BADGE_BASE} ${style.badge}`}>{style.label}</span>
                     </div>
 
-                    <div className="mt-3 flex flex-col gap-2">
+                    <div className="mt-3.5 flex flex-col gap-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="w-12 shrink-0 font-label text-label-sm text-on-surface-variant">
                           Plan
@@ -493,8 +508,8 @@ export default function ReportsPage() {
               Close the loop on today so tomorrow starts sharper.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-2.5 py-1 font-label text-label-sm text-on-surface-variant">
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               history_edu
             </span>
             Synced to your account

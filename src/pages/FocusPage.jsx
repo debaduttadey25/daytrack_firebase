@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import EmptyState from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
 import ProgressRing from '../components/ui/ProgressRing';
 import Select from '../components/ui/Select';
 import { useAppData } from '../context/data-context';
@@ -25,26 +26,29 @@ import {
   CARD,
   INPUT,
   LABEL,
+  TILE,
 } from '../lib/ui';
 
 function SessionRow({ session }) {
   return (
-    <li className="flex items-start justify-between gap-3 rounded border border-outline-variant bg-surface-container p-3">
-      <div className="flex min-w-0 items-start gap-2.5">
+    <li className={`${TILE} flex items-start justify-between gap-3 p-3.5`}>
+      <div className="flex min-w-0 items-start gap-3">
         <span
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tertiary/15 text-tertiary"
+          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-tertiary/15 text-tertiary"
           aria-hidden="true"
         >
-          <span className="material-symbols-outlined text-[16px]">timer</span>
+          <span className="material-symbols-outlined text-[17px]">timer</span>
         </span>
         <div className="min-w-0">
-          <p className="break-words font-title text-title-md text-on-surface">{session.label}</p>
+          <p className="break-words font-title text-title-md font-semibold text-on-surface">
+            {session.label}
+          </p>
           <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
             {session.category} · {formatTimeFromDate(new Date(session.completedAt))}
           </p>
         </div>
       </div>
-      <span className="shrink-0 font-mono text-mono-md tabular-nums text-tertiary">
+      <span className="shrink-0 rounded-md border border-tertiary/20 bg-tertiary/10 px-2 py-1 font-mono text-mono-md tabular-nums text-tertiary">
         {formatDuration(session.minutes)}
       </span>
     </li>
@@ -120,32 +124,35 @@ export default function FocusPage() {
 
   return (
     <div className="dt-fade-in flex flex-col gap-6">
-      <section className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-headline text-headline-md text-on-surface">Focus Timer</h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Protect deep work. Completed sessions log automatically to today’s focus total.
-          </p>
-        </div>
-        <Link
-          to="/timetable"
-          className="inline-flex items-center gap-1.5 font-label text-label-lg text-primary hover:underline"
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            calendar_today
-          </span>
-          Plan around your timetable
-        </Link>
-      </section>
+      <PageHeader
+        eyebrow="Deep work"
+        title="Focus Timer"
+        description="Protect deep work. Completed sessions log automatically to today’s focus total."
+        actions={
+          <Link
+            to="/timetable"
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-outline-variant bg-surface-container-low px-3.5 py-2 font-label text-label-md font-medium text-primary transition-colors hover:border-primary/35 hover:bg-primary/10"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              calendar_today
+            </span>
+            Plan around your timetable
+          </Link>
+        }
+      />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {/* Timer */}
-        <section className={`${CARD} flex flex-col gap-6 p-5 sm:p-6 xl:col-span-7`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className={`${CARD} relative flex flex-col gap-6 overflow-hidden p-5 sm:p-6 xl:col-span-7`}>
+          <div
+            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary-container/10 blur-3xl"
+            aria-hidden="true"
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
             <div
               role="tablist"
               aria-label="Timer mode"
-              className="flex gap-1 rounded border border-outline-variant bg-surface-container p-1"
+              className="dt-segmented flex gap-1"
             >
               {[
                 { key: 'focus', label: 'Focus', icon: 'center_focus_strong' },
@@ -160,11 +167,11 @@ export default function FocusPage() {
                     aria-selected={active}
                     disabled={timer.running && !active}
                     onClick={() => handleModeChange(item.key)}
-                    className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-label text-label-lg transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-2 font-label text-label-lg transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
                       active
                         ? item.key === 'focus'
-                          ? 'bg-primary/15 font-semibold text-primary'
-                          : 'bg-tertiary/15 font-semibold text-tertiary'
+                          ? 'dt-segmented-active font-semibold text-primary'
+                          : 'dt-segmented-active font-semibold text-tertiary'
                         : 'text-on-surface-variant hover:text-on-surface'
                     }`}
                   >
@@ -195,33 +202,39 @@ export default function FocusPage() {
             </span>
           </div>
 
-          <div className="flex flex-col items-center gap-5 py-2">
-            <ProgressRing
-              value={timer.progress}
-              className="h-56 w-56 sm:h-64 sm:w-64"
-              color={ringColor}
-              stroke={10}
-              label={`${Math.round(timer.progress)}% of ${timer.durationMin} minute ${
-                isFocus ? 'focus' : 'break'
-              } session elapsed`}
-            >
+          <div className="relative flex flex-col items-center gap-6 py-3">
+            <div className="relative">
               <span
-                className="font-display text-[44px] leading-none tabular-nums text-on-surface sm:text-[52px]"
-                aria-live="off"
+                className="absolute inset-6 -z-10 rounded-full bg-primary/15 blur-3xl"
+                aria-hidden="true"
+              />
+              <ProgressRing
+                value={timer.progress}
+                className="h-56 w-56 sm:h-64 sm:w-64"
+                color={ringColor}
+                stroke={10}
+                label={`${Math.round(timer.progress)}% of ${timer.durationMin} minute ${
+                  isFocus ? 'focus' : 'break'
+                } session elapsed`}
               >
-                {formatTimer(timer.remainingSec)}
-              </span>
-              <span className="mt-2 inline-flex items-center gap-1 font-label text-label-md uppercase tracking-wider text-on-surface-variant">
-                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                  {isFocus ? 'center_focus_strong' : 'coffee'}
+                <span
+                  className="font-display text-[46px] font-bold leading-none tracking-tight tabular-nums text-on-surface sm:text-[56px]"
+                  aria-live="off"
+                >
+                  {formatTimer(timer.remainingSec)}
                 </span>
-                {isFocus ? 'Focus session' : 'Break time'}
-              </span>
-            </ProgressRing>
+                <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-outline-variant/80 bg-surface-container-low/70 px-3 py-1 font-label text-label-sm uppercase tracking-[0.14em] text-on-surface-variant">
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    {isFocus ? 'center_focus_strong' : 'coffee'}
+                  </span>
+                  {isFocus ? 'Focus session' : 'Break time'}
+                </span>
+              </ProgressRing>
+            </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
               {timer.running ? (
-                <button type="button" onClick={timer.pause} className={BTN_PRIMARY}>
+                <button type="button" onClick={timer.pause} className={`${BTN_PRIMARY} min-w-[132px] py-2.5`}>
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     pause
                   </span>
@@ -234,7 +247,7 @@ export default function FocusPage() {
                     timer.start();
                     toast.success(isFocus ? 'Focus session started' : 'Break started');
                   }}
-                  className={BTN_PRIMARY}
+                  className={`${BTN_PRIMARY} min-w-[132px] py-2.5`}
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     play_arrow
@@ -275,10 +288,10 @@ export default function FocusPage() {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-5 border-t border-outline-variant pt-5 md:grid-cols-2">
+          <div className="relative grid grid-cols-1 gap-5 border-t border-outline-variant/80 pt-5 md:grid-cols-2">
             {/* Duration */}
-            <div>
-              <p className={LABEL}>Duration</p>
+            <div className="rounded-[14px] border border-outline-variant/70 bg-surface-container-lowest/40 p-4">
+              <p className={`${LABEL} text-on-surface-variant`}>Duration</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Timer duration presets">
                 {presets.map((minutes) => (
                   <button
@@ -287,17 +300,17 @@ export default function FocusPage() {
                     disabled={timer.running}
                     aria-pressed={timer.durationMin === minutes}
                     onClick={() => handleDuration(minutes)}
-                    className={`rounded border px-3 py-1.5 font-mono text-mono-md tabular-nums transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`rounded-[9px] border px-3 py-1.5 font-mono text-mono-md tabular-nums transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
                       timer.durationMin === minutes
                         ? 'border-primary/50 bg-primary/15 font-semibold text-primary'
-                        : 'border-outline-variant bg-surface-container text-on-surface-variant hover:text-on-surface'
+                        : 'border-outline-variant bg-surface-container text-on-surface-variant hover:border-outline hover:text-on-surface'
                     }`}
                   >
                     {minutes}m
                   </button>
                 ))}
               </div>
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3.5 flex items-center gap-2">
                 <label htmlFor="timer-custom" className="font-body text-body-sm text-on-surface-variant">
                   Custom
                 </label>
@@ -313,16 +326,16 @@ export default function FocusPage() {
                     const next = Number(event.target.value);
                     if (Number.isFinite(next) && next >= 1 && next <= 180) handleDuration(next);
                   }}
-                  className={`${INPUT} w-24 py-1.5 font-mono tabular-nums`}
+                  className={`${INPUT} w-24 py-1.5 text-center font-mono tabular-nums`}
                 />
                 <span className="font-body text-body-sm text-on-surface-variant">minutes</span>
               </div>
             </div>
 
             {/* Session details */}
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3.5 rounded-[14px] border border-outline-variant/70 bg-surface-container-lowest/40 p-4">
               <div>
-                <label htmlFor="timer-label" className={LABEL}>
+                <label htmlFor="timer-label" className={`${LABEL} text-on-surface-variant`}>
                   Session label
                 </label>
                 <input
@@ -338,7 +351,7 @@ export default function FocusPage() {
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="timer-category" className={LABEL}>
+                  <label htmlFor="timer-category" className={`${LABEL} text-on-surface-variant`}>
                     Category
                   </label>
                   <Select
@@ -353,7 +366,7 @@ export default function FocusPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="timer-goal" className={LABEL}>
+                  <label htmlFor="timer-goal" className={`${LABEL} text-on-surface-variant`}>
                     Link to goal
                   </label>
                   <Select
@@ -386,16 +399,19 @@ export default function FocusPage() {
                   Daily target {formatDuration(focusTarget)}
                 </p>
               </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded bg-tertiary/15 text-tertiary" aria-hidden="true">
-                <span className="material-symbols-outlined text-[20px]">timelapse</span>
+              <span
+                className="dt-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px] bg-tertiary/15 text-tertiary"
+                aria-hidden="true"
+              >
+                <span className="material-symbols-outlined text-[21px]">timelapse</span>
               </span>
             </header>
 
             <div className="flex items-end justify-between gap-3">
-              <span className="font-headline text-headline-lg tabular-nums text-on-surface">
+              <span className="font-display text-[34px] font-bold leading-none tracking-tight tabular-nums text-on-surface">
                 {formatDuration(metrics.focusMinutes)}
               </span>
-              <span className="font-mono text-mono-md tabular-nums text-tertiary">
+              <span className="rounded-full border border-tertiary/25 bg-tertiary/10 px-2.5 py-1 font-mono text-mono-md tabular-nums text-tertiary">
                 {metrics.focusRate}% of target
               </span>
             </div>
@@ -429,7 +445,7 @@ export default function FocusPage() {
           <section className={`${CARD} flex flex-col gap-4 p-5`}>
             <header className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-title-lg text-on-surface">Today’s Sessions</h2>
-              <span className="font-mono text-mono-md tabular-nums text-on-surface-variant">
+              <span className="rounded-full border border-outline-variant bg-surface-container px-2.5 py-1 font-mono text-mono-md tabular-nums text-on-surface-variant">
                 {todaySessions.length} {todaySessions.length === 1 ? 'session' : 'sessions'}
               </span>
             </header>
@@ -453,7 +469,7 @@ export default function FocusPage() {
               <button
                 type="button"
                 onClick={handleLogManually}
-                className="inline-flex w-fit items-center gap-1.5 rounded px-1 py-1 font-label text-label-md text-on-surface-variant transition-colors hover:text-primary"
+                className="inline-flex w-fit items-center gap-1.5 rounded-lg px-1.5 py-1.5 font-label text-label-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   add_circle
@@ -464,9 +480,12 @@ export default function FocusPage() {
           </section>
 
           {/* Tip */}
-          <section className={`${CARD} flex items-start gap-3 p-4`}>
-            <span className="material-symbols-outlined mt-0.5 text-[20px] text-secondary" aria-hidden="true">
-              lightbulb
+          <section className="relative flex items-start gap-3 overflow-hidden rounded-lg border border-secondary/25 bg-gradient-to-br from-secondary/[0.12] via-surface-container-low to-surface-container-low p-4">
+            <span
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-secondary/15 text-secondary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[18px]">lightbulb</span>
             </span>
             <p className="font-body text-body-sm text-on-surface-variant">
               Try linking a session to one of today’s goals. It keeps the timer honest and turns

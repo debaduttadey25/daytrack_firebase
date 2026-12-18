@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import Avatar from '../components/ui/Avatar';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import PageHeader from '../components/ui/PageHeader';
 import { useAuth } from '../context/auth-context';
 import { useAppData } from '../context/data-context';
 import { useTheme } from '../context/theme-context';
@@ -30,6 +31,7 @@ import {
   INPUT,
   INPUT_ERROR,
   LABEL,
+  TILE,
   TONE_BUBBLE,
 } from '../lib/ui';
 
@@ -59,9 +61,9 @@ const TARGET_PRESETS = [120, 240, 360, 480];
 function SettingsCard({ icon, tone = 'primary', title, description, children }) {
   return (
     <section className={`${CARD} flex flex-col gap-5 p-5`}>
-      <header className="flex items-start gap-3">
+      <header className="flex items-start gap-3.5">
         <span
-          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded ${
+          className={`dt-icon-tile mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${
             TONE_BUBBLE[tone] || TONE_BUBBLE.primary
           }`}
           aria-hidden="true"
@@ -239,21 +241,19 @@ export default function SettingsPage() {
 
   return (
     <div className="dt-fade-in flex flex-col gap-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-headline text-headline-md text-on-surface">Settings</h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Tune your workspace, targets, and appearance. Changes sync to your account
-            automatically.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-tertiary/30 bg-tertiary/10 px-3 py-1 font-label text-label-sm text-tertiary">
-          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-            cloud_done
+      <PageHeader
+        eyebrow="Preferences"
+        title="Settings"
+        description="Tune your workspace, targets, and appearance. Changes sync to your account automatically."
+        actions={
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-tertiary/30 bg-tertiary/10 px-3 py-1.5 font-label text-label-sm text-tertiary">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              cloud_done
+            </span>
+            Cloud synced · {displayTheme} theme active
           </span>
-          Cloud synced · {displayTheme} theme active
-        </span>
-      </section>
+        }
+      />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {/* Left column */}
@@ -266,16 +266,16 @@ export default function SettingsPage() {
             description="Shown across your workspace and greeting."
           >
             <form noValidate onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
-              <div className="flex items-center gap-4 rounded border border-outline-variant bg-surface-container p-3.5">
+              <div className={`${TILE} flex items-center gap-4 p-4`}>
                 <Avatar name={profile.name || user?.name || 'DayTrack User'} size="xl" />
                 <div className="min-w-0">
-                  <p className="truncate font-title text-title-md text-on-surface">
+                  <p className="truncate font-headline text-title-lg text-on-surface">
                     {profile.name || user?.name || 'DayTrack User'}
                   </p>
                   <p className="truncate font-body text-body-sm text-on-surface-variant">
                     {profile.role || user?.role || 'Productivity Enthusiast'}
                   </p>
-                  <p className="mt-1 truncate font-mono text-[11px] text-on-surface-variant">
+                  <p className="mt-1.5 inline-flex max-w-full truncate rounded-md border border-outline-variant/70 bg-surface-container-lowest/60 px-2 py-0.5 font-mono text-[11px] text-on-surface-variant">
                     {user?.email}
                   </p>
                 </div>
@@ -284,7 +284,7 @@ export default function SettingsPage() {
               {profileError ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded border border-error/30 bg-error/10 px-3 py-2 font-body text-body-sm text-error"
+                  className="flex items-start gap-2 rounded-[12px] border border-error/30 bg-error/10 px-3.5 py-2.5 font-body text-body-sm text-error"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     error
@@ -402,17 +402,17 @@ export default function SettingsPage() {
             title="Daily Focus Target"
             description="Focus minutes needed to hit 100% of your daily focus goal."
           >
-            <div className="rounded border border-outline-variant bg-surface-container p-4">
+            <div className={`${TILE} p-4`}>
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+                  <p className="font-label text-label-sm uppercase tracking-[0.16em] text-on-surface-variant">
                     Current target
                   </p>
-                  <p className="mt-0.5 font-headline text-headline-md tabular-nums text-tertiary">
+                  <p className="mt-1 font-display text-[30px] font-bold leading-none tracking-tight tabular-nums text-tertiary">
                     {formatDuration(settings.dailyFocusTargetMin)}
                   </p>
                 </div>
-                <p className="font-body text-body-sm tabular-nums text-on-surface-variant">
+                <p className="rounded-full border border-outline-variant/80 bg-surface-container-lowest/60 px-2.5 py-1 font-body text-body-sm tabular-nums text-on-surface-variant">
                   {formatDuration(targetMin)} selected · {clamp(Math.round((Number(targetMin) || 0) / 60) * 10, 0, 100) / 10}h per day
                 </p>
               </div>
@@ -432,7 +432,7 @@ export default function SettingsPage() {
                   className="h-2 w-full cursor-pointer accent-primary-container"
                   aria-valuetext={`${formatDuration(targetMin)} per day`}
                 />
-                <div className="mt-1.5 flex justify-between font-mono text-[10px] tabular-nums text-on-surface-variant">
+                <div className="mt-2 flex justify-between font-mono text-[10px] tabular-nums text-on-surface-variant">
                   <span>30m</span>
                   <span>4h</span>
                   <span>8h</span>
@@ -449,10 +449,10 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => setTargetMin(minutes)}
                       aria-pressed={active}
-                      className={`rounded border px-3 py-1.5 font-mono text-mono-md tabular-nums transition-colors duration-150 ${
+                      className={`rounded-[9px] border px-3 py-1.5 font-mono text-mono-md tabular-nums transition-colors duration-150 ${
                         active
                           ? 'border-primary/50 bg-primary/15 font-semibold text-primary'
-                          : 'border-outline-variant bg-surface-container-high text-on-surface-variant hover:text-on-surface'
+                          : 'border-outline-variant bg-surface-container-high text-on-surface-variant hover:border-outline hover:text-on-surface'
                       }`}
                     >
                       {formatDuration(minutes)}
@@ -504,10 +504,10 @@ export default function SettingsPage() {
           >
             <p
               aria-live="polite"
-              className={`flex items-start gap-2 rounded border px-3.5 py-2.5 font-body text-body-sm ${
+              className={`flex items-start gap-2.5 rounded-[12px] border px-3.5 py-3 font-body text-body-sm ${
                 saveError
                   ? 'border-error/30 bg-error/10 text-error'
-                  : 'border-outline-variant bg-surface-container text-on-surface-variant'
+                  : 'border-outline-variant/80 bg-surface-container/65 text-on-surface-variant'
               }`}
             >
               <span
@@ -530,7 +530,7 @@ export default function SettingsPage() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded border border-outline-variant bg-surface-container p-3 text-center"
+                  className={`${TILE} p-3 text-center`}
                 >
                   <dt className="font-label text-label-sm text-on-surface-variant">{item.label}</dt>
                   <dd className="mt-1 font-headline text-headline-md tabular-nums text-on-surface">
@@ -581,14 +581,14 @@ export default function SettingsPage() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => handleThemeChange(option.value)}
-                    className={`flex items-start gap-3 rounded border p-3.5 text-left transition-colors duration-150 ${
+                    className={`flex items-start gap-3.5 rounded-[14px] border p-4 text-left transition-all duration-150 ${
                       active
-                        ? 'border-primary/50 bg-primary/10'
-                        : 'border-outline-variant bg-surface-container hover:border-outline hover:bg-surface-container-high/60'
+                        ? 'border-primary/50 bg-primary/10 ring-1 ring-primary/20'
+                        : 'border-outline-variant/80 bg-surface-container/65 hover:border-primary/35 hover:bg-surface-container-high/70'
                     }`}
                   >
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded ${
+                      className={`dt-icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
                         active ? 'bg-primary/20 text-primary' : 'bg-surface-container-high text-on-surface-variant'
                       }`}
                       aria-hidden="true"
@@ -628,9 +628,9 @@ export default function SettingsPage() {
             title="Notifications"
             description="In-app nudges about open goals, missed blocks, and focus progress."
           >
-            <div className="flex items-center justify-between gap-4 rounded border border-outline-variant bg-surface-container p-3.5">
+            <div className={`${TILE} flex items-center justify-between gap-4 p-4`}>
               <div className="min-w-0">
-                <p id="notifications-label" className="font-label text-label-lg text-on-surface">
+                <p id="notifications-label" className="font-label text-label-lg font-medium text-on-surface">
                   In-app notifications
                 </p>
                 <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
@@ -693,16 +693,20 @@ export default function SettingsPage() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => handlePlanChange(option.value)}
-                    className={`flex items-start gap-3 rounded border p-3.5 text-left transition-colors duration-150 ${
+                    className={`flex items-start gap-3.5 rounded-[14px] border p-4 text-left transition-all duration-150 ${
                       active
-                        ? 'border-primary/50 bg-primary/10'
-                        : 'border-outline-variant bg-surface-container hover:border-outline hover:bg-surface-container-high/60'
+                        ? option.value === 'pro'
+                          ? 'border-tertiary/45 bg-tertiary/10 ring-1 ring-tertiary/20'
+                          : 'border-primary/50 bg-primary/10 ring-1 ring-primary/20'
+                        : 'border-outline-variant/80 bg-surface-container/65 hover:border-primary/35 hover:bg-surface-container-high/70'
                     }`}
                   >
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded ${
+                      className={`dt-icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
                         active
-                          ? 'bg-primary/20 text-primary'
+                          ? option.value === 'pro'
+                            ? 'bg-tertiary/20 text-tertiary'
+                            : 'bg-primary/20 text-primary'
                           : 'bg-surface-container-high text-on-surface-variant'
                       }`}
                       aria-hidden="true"
@@ -740,7 +744,7 @@ export default function SettingsPage() {
             title="About DayTrack"
             description="Plan with intent, focus deeply, and review honestly."
           >
-            <dl className="flex flex-col divide-y divide-outline-variant rounded border border-outline-variant bg-surface-container text-body-sm">
+            <dl className={`${TILE} flex flex-col divide-y divide-outline-variant/70 text-body-sm`}>
               {[
                 { label: 'App', value: `${APP_NAME} · ${APP_TAGLINE}` },
                 { label: 'Version', value: '1.0.0' },

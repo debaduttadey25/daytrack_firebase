@@ -97,20 +97,30 @@ export default function BlockFormModal({
   return (
     <Modal open onClose={onClose} labelledBy={headingId} className="max-w-md">
       <form noValidate onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-2rem)] flex-col">
-        <header className="flex items-start justify-between gap-4 border-b border-outline-variant px-6 pb-4 pt-6">
-          <div>
-            <h2 id={headingId} className="font-headline text-title-lg text-on-surface">
-              {isEditing ? 'Edit Time Block' : 'Add Time Block'}
-            </h2>
-            <p className="mt-1 font-body text-body-sm text-on-surface-variant">
-              Assign an activity and category to a time slot.
-            </p>
+        <header className="flex items-start justify-between gap-4 border-b border-outline-variant/80 bg-surface-container-lowest/50 px-6 pb-4 pt-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              className="dt-icon-tile mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-primary/15 text-primary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[21px]">
+                {isEditing ? 'edit_calendar' : 'calendar_add_on'}
+              </span>
+            </span>
+            <div className="min-w-0">
+              <h2 id={headingId} className="font-headline text-title-lg text-on-surface">
+                {isEditing ? 'Edit Time Block' : 'Add Time Block'}
+              </h2>
+              <p className="mt-1 font-body text-body-sm text-on-surface-variant">
+                Assign an activity and category to a time slot.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container-high text-on-surface-variant transition-colors hover:text-on-surface"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline-variant/80 bg-surface-container-high/70 text-on-surface-variant transition-colors hover:text-on-surface"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               close
@@ -122,7 +132,7 @@ export default function BlockFormModal({
           {formError ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded border border-error/30 bg-error/10 px-3 py-2 font-body text-body-sm text-error"
+              className="flex items-start gap-2 rounded-[12px] border border-error/30 bg-error/10 px-3.5 py-2.5 font-body text-body-sm text-error"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 error
@@ -196,7 +206,10 @@ export default function BlockFormModal({
               {errors.time}
             </p>
           ) : (
-            <p className="-mt-2 font-body text-body-sm text-on-surface-variant">
+            <p className="-mt-2 inline-flex items-center gap-1.5 font-body text-body-sm text-on-surface-variant">
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                schedule
+              </span>
               Ends at {endPreview}
             </p>
           )}
@@ -229,7 +242,7 @@ export default function BlockFormModal({
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-3 border-t border-outline-variant px-6 py-4">
+        <footer className="flex items-center justify-end gap-3 border-t border-outline-variant/80 bg-surface-container-lowest/40 px-6 py-4">
           <button type="button" onClick={onClose} className={BTN_SECONDARY}>
             Cancel
           </button>

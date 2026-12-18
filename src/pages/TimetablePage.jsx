@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import PageHeader from '../components/ui/PageHeader';
 import BlockFormModal from '../components/timetable/BlockFormModal';
 import BlockAiChatModal from '../components/timetable/BlockAiChatModal';
 import { useAppData } from '../context/data-context';
@@ -29,6 +30,7 @@ import {
   BLOCK_STATUS_STYLES,
   BTN_PRIMARY,
   CARD,
+  TILE,
 } from '../lib/ui';
 
 const HOUR_HEIGHT = 80;
@@ -197,7 +199,7 @@ function BlockCard({ block, layout, dragging, onDragStart, onDragEnd, onToggle, 
         }}
         aria-label={`Ask AI about block: ${block.title}`}
         title="Ask AI about this block"
-        className={`ai-block-btn flex shrink-0 items-center justify-center rounded text-primary transition-colors hover:bg-primary/15 ${buttonSize}`}
+        className={`ai-block-btn flex shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-primary/20 transition-colors hover:bg-primary/20 ${buttonSize}`}
       >
         <span className={`material-symbols-outlined ${iconSize}`} aria-hidden="true">
           auto_awesome
@@ -248,11 +250,16 @@ function BlockCard({ block, layout, dragging, onDragStart, onDragEnd, onToggle, 
         left: `calc(${layout.left}% + 2px)`,
         width: `calc(${layout.width}% - 4px)`,
       }}
-      className={`time-block absolute z-10 cursor-grab overflow-hidden rounded-lg border transition-[opacity,box-shadow] duration-150 active:cursor-grabbing ${style.card} ${
-        dragging ? 'opacity-40 shadow-inner' : 'hover:shadow-md'
+      className={`time-block group absolute z-10 cursor-grab overflow-hidden rounded-[12px] border shadow-sm backdrop-blur-[1px] transition-[opacity,box-shadow,border-color] duration-150 active:cursor-grabbing ${style.card} ${
+        dragging ? 'opacity-40 shadow-inner' : 'hover:shadow-lg'
       }`}
       title={`${block.title} · ${formatTime12(block.startTime)} – ${formatTime12(endTime)} · Drag to reschedule`}
     >
+      <span
+        className="pointer-events-none absolute inset-y-0 left-0 w-[3px]"
+        style={{ backgroundColor: style.accent }}
+        aria-hidden="true"
+      />
       {isXs ? (
         <div className="flex h-full items-center justify-between gap-1 px-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -465,44 +472,59 @@ export default function TimetablePage() {
 
   return (
     <div className="dt-fade-in flex flex-col gap-6">
-      <section className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-headline text-headline-md text-on-surface">
-            Daily Time-Blocking Calendar
-          </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            05:00 AM – 12:00 AM · Drag blocks to reschedule · Click an empty time to add
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Timetable"
+        title="Daily Time-Blocking Calendar"
+        description="05:00 AM – 12:00 AM · Drag blocks to reschedule · Click an empty time to add"
+        actions={
+          <>
+            <div
+              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[12px] border border-outline-variant/80 bg-surface-container-low/80 px-3.5 py-2.5"
+              aria-label="Timetable status legend"
+            >
+              {LEGEND.map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${item.dot}`} aria-hidden="true" />
+                  <span className="font-label text-label-sm text-on-surface-variant">{item.label}</span>
+                </span>
+              ))}
+            </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded border border-outline-variant bg-surface-container-low px-3 py-2"
-            aria-label="Timetable status legend"
-          >
-            {LEGEND.map((item) => (
-              <span key={item.label} className="inline-flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} aria-hidden="true" />
-                <span className="font-label text-label-sm text-on-surface-variant">{item.label}</span>
+            <button
+              id="open-block-modal-btn"
+              type="button"
+              onClick={() => setBlockModal({ block: null, startTime: '09:00' })}
+              className={BTN_PRIMARY}
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                add
               </span>
-            ))}
-          </div>
-
-          <button
-            id="open-block-modal-btn"
-            type="button"
-            onClick={() => setBlockModal({ block: null, startTime: '09:00' })}
-            className={BTN_PRIMARY}
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              add
-            </span>
-            Add Time Block
-          </button>
-        </div>
-      </section>
+              Add Time Block
+            </button>
+          </>
+        }
+      />
 
       <section className={`${CARD} overflow-hidden`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/80 bg-surface-container-lowest/60 px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/12 text-primary" aria-hidden="true">
+              <span className="material-symbols-outlined text-[18px]">view_timeline</span>
+            </span>
+            <div>
+              <p className="font-label text-label-lg font-semibold text-on-surface">Today’s timeline</p>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                {todayBlocks.length} {todayBlocks.length === 1 ? 'block' : 'blocks'} ·{' '}
+                {formatDuration(todayBlocks.reduce((sum, block) => sum + (Number(block.durationMin) || 0), 0))}{' '}
+                scheduled
+              </p>
+            </div>
+          </div>
+          <span className="hidden items-center gap-1.5 font-body text-body-sm text-on-surface-variant sm:inline-flex">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">drag_indicator</span>
+            Drag to move · click a slot to add
+          </span>
+        </div>
         <div
           id="timetable-rows"
           className="relative flex"
@@ -612,13 +634,24 @@ export default function TimetablePage() {
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded border border-primary/30 bg-primary/15 text-primary"
+              className="dt-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-primary-container to-secondary-container text-white"
               aria-hidden="true"
             >
-              <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+              <span className="material-symbols-outlined text-[21px]">auto_awesome</span>
             </span>
             <div>
-              <h3 className="font-headline text-title-lg text-on-surface">Saved AI Chats</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-headline text-title-lg text-on-surface">Saved AI Chats</h3>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-label text-label-sm ${
+                    isPro
+                      ? 'border-tertiary/30 bg-tertiary/15 text-tertiary'
+                      : 'border-outline-variant bg-surface-container-high text-on-surface-variant'
+                  }`}
+                >
+                  {isPro ? 'Pro' : 'Free'}
+                </span>
+              </div>
               <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
                 {isPro
                   ? 'Pro plan · unlimited saved AI chats.'
@@ -626,43 +659,66 @@ export default function TimetablePage() {
               </p>
             </div>
           </div>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-label text-label-sm ${
-              isPro
-                ? 'border-tertiary/30 bg-tertiary/15 text-tertiary'
-                : 'border-outline-variant bg-surface-container-high text-on-surface-variant'
-            }`}
-          >
-            {isPro ? 'Pro' : 'Free'}
-          </span>
+          {!isPro ? (
+            <div
+              className="flex items-center gap-1.5 pt-1"
+              aria-label={`${savedAiToday} of ${AI_CHAT_DAILY_FREE_LIMIT} saved AI chats used today`}
+            >
+              {Array.from({ length: AI_CHAT_DAILY_FREE_LIMIT }, (_, index) => (
+                <span
+                  key={index}
+                  className={`h-1.5 w-6 rounded-full ${
+                    index < savedAiToday ? 'bg-primary-container' : 'bg-surface-container-highest'
+                  }`}
+                  aria-hidden="true"
+                />
+              ))}
+            </div>
+          ) : null}
         </header>
 
         {recentAiChats.length === 0 ? (
-          <p className="mt-4 rounded border border-dashed border-outline-variant bg-surface-container-lowest px-4 py-5 text-center font-body text-body-sm text-on-surface-variant">
-            Tap the sparkle icon on any timetable block to ask AI what is inside its notes and
-            activity, then save the conversation here.
-          </p>
+          <div className="mt-4 flex flex-col items-center gap-2 rounded-[14px] border border-dashed border-outline-variant bg-surface-container-lowest/50 px-4 py-7 text-center">
+            <span
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[20px]">chat_bubble</span>
+            </span>
+            <p className="max-w-md font-body text-body-sm text-on-surface-variant">
+              Tap the sparkle icon on any timetable block to ask AI what is inside its notes and
+              activity, then save the conversation here.
+            </p>
+          </div>
         ) : (
-          <ul className="mt-4 flex flex-col gap-2">
+          <ul className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
             {recentAiChats.map((chat) => (
               <li
                 key={chat.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5"
+                className={`${TILE} flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 transition-colors duration-150 hover:border-primary/30 hover:bg-surface-container-high/60`}
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-title text-title-md text-on-surface">
-                    {chat.blockTitle}
-                  </p>
-                  <p className="truncate font-body text-body-sm text-on-surface-variant">
-                    {formatShortDate(chat.date)}
-                    {chat.blockMeta ? ` · ${chat.blockMeta}` : ''} · {chat.messages.length} messages
-                  </p>
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <span
+                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary"
+                    aria-hidden="true"
+                  >
+                    <span className="material-symbols-outlined text-[17px]">forum</span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-title text-title-md font-semibold text-on-surface">
+                      {chat.blockTitle}
+                    </p>
+                    <p className="truncate font-body text-body-sm text-on-surface-variant">
+                      {formatShortDate(chat.date)}
+                      {chat.blockMeta ? ` · ${chat.blockMeta}` : ''} · {chat.messages.length} messages
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setAiChatView(chat)}
-                    className="inline-flex items-center gap-1.5 rounded border border-outline-variant bg-surface-container-high px-3 py-1.5 font-label text-label-sm text-on-surface transition-colors hover:bg-surface-container-highest"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-high px-3 py-1.5 font-label text-label-sm font-medium text-on-surface transition-colors hover:border-primary/35 hover:text-primary"
                   >
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                       chat
@@ -674,7 +730,7 @@ export default function TimetablePage() {
                     onClick={() => setChatToDelete(chat)}
                     aria-label={`Delete saved AI chat: ${chat.blockTitle}`}
                     title="Delete saved chat"
-                    className="flex h-8 w-8 items-center justify-center rounded border border-outline-variant text-on-surface-variant transition-colors hover:bg-error-container hover:text-on-error-container"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant text-on-surface-variant transition-colors hover:border-error/35 hover:bg-error/12 hover:text-error"
                   >
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                       delete

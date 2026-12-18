@@ -23,6 +23,8 @@ import {
   BLOCK_STATUS_STYLES,
   BTN_PRIMARY,
   CARD,
+  CARD_INTERACTIVE,
+  TILE,
 } from '../lib/ui';
 
 const BAR_FILLS = [
@@ -36,14 +38,17 @@ const BAR_FILLS = [
 
 function KpiCard({ label, icon, iconTone, children }) {
   return (
-    <article className={`${CARD} flex h-full flex-col justify-between gap-3 p-5`}>
+    <article className={`${CARD_INTERACTIVE} flex h-full flex-col justify-between gap-4 p-5`}>
       <header className="flex items-center justify-between gap-2">
-        <span className="font-label text-label-md text-on-surface-variant">{label}</span>
-        <span className={`flex h-8 w-8 items-center justify-center rounded ${iconTone}`} aria-hidden="true">
-          <span className="material-symbols-outlined text-[18px]">{icon}</span>
+        <span className="font-label text-label-md font-medium text-on-surface-variant">{label}</span>
+        <span
+          className={`dt-icon-tile flex h-9 w-9 items-center justify-center rounded-[11px] ${iconTone}`}
+          aria-hidden="true"
+        >
+          <span className="material-symbols-outlined text-[19px]">{icon}</span>
         </span>
       </header>
-      {children}
+      <div className="flex flex-col gap-1.5">{children}</div>
     </article>
   );
 }
@@ -74,13 +79,26 @@ function ScheduleRow({ block }) {
         : 'text-on-surface-variant';
 
   return (
-    <div className="flex items-stretch gap-3">
-      <div className="w-20 shrink-0 pt-1 text-right">
+    <div className="group flex items-stretch gap-3">
+      <div className="w-[68px] shrink-0 pt-3 text-right">
         <span className={`font-mono text-mono-md tabular-nums ${clockTone}`}>
           {formatTime12(block.startTime)}
         </span>
       </div>
-      <div className={`min-w-0 flex-1 rounded border p-3.5 ${style.card}`}>
+      <div className="relative flex w-4 shrink-0 items-start justify-center">
+        <span
+          className="absolute bottom-0 top-4 w-px bg-outline-variant/70"
+          aria-hidden="true"
+        />
+        <span
+          className="relative mt-4 h-2.5 w-2.5 rounded-full ring-4 ring-surface-container-low"
+          style={{ backgroundColor: style.accent }}
+          aria-hidden="true"
+        />
+      </div>
+      <div
+        className={`min-w-0 flex-1 rounded-[12px] border p-3.5 transition-colors duration-150 ${style.card}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0 break-words font-title text-title-md text-on-surface">
             {block.title}
@@ -189,11 +207,11 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-baseline gap-2">
             <span
               id="kpi-goals-completed"
-              className="font-headline text-headline-lg tabular-nums text-on-surface"
+              className="font-display text-[30px] font-bold leading-none tracking-tight tabular-nums text-on-surface"
             >
               {metrics.completedGoals} / {metrics.totalGoals}
             </span>
-            <span className="font-body text-body-sm tabular-nums text-tertiary">
+            <span className="font-label text-label-md tabular-nums text-tertiary">
               {metrics.completionRate}% done
             </span>
           </div>
@@ -208,10 +226,10 @@ export default function DashboardPage() {
           iconTone="bg-secondary/15 text-secondary"
         >
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-headline text-headline-lg tabular-nums text-on-surface">
+            <span className="font-display text-[30px] font-bold leading-none tracking-tight tabular-nums text-on-surface">
               {metrics.score}%
             </span>
-            <span className={`font-body text-body-sm tabular-nums ${deltaTone}`}>
+            <span className={`font-label text-label-md tabular-nums ${deltaTone}`}>
               {deltaLabel}
             </span>
           </div>
@@ -228,10 +246,10 @@ export default function DashboardPage() {
           iconTone="bg-tertiary/15 text-tertiary"
         >
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-headline text-headline-lg tabular-nums text-on-surface">
+            <span className="font-display text-[30px] font-bold leading-none tracking-tight tabular-nums text-on-surface">
               {formatDuration(metrics.focusMinutes)}
             </span>
-            <span className="font-body text-body-sm tabular-nums text-on-surface-variant">
+            <span className="font-label text-label-md tabular-nums text-on-surface-variant">
               / {formatDuration(metrics.focusTargetMin)} target
             </span>
           </div>
@@ -256,10 +274,10 @@ export default function DashboardPage() {
           iconTone="bg-primary/15 text-primary"
         >
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-headline text-headline-lg tabular-nums text-on-surface">
+            <span className="font-display text-[30px] font-bold leading-none tracking-tight tabular-nums text-on-surface">
               {formatDuration(metrics.productiveMinutes)}
             </span>
-            <span className="font-body text-body-sm tabular-nums text-primary">
+            <span className="font-label text-label-md tabular-nums text-primary">
               {metrics.plannedMinutes > 0
                 ? `${metrics.utilization}% of ${formatDuration(metrics.plannedMinutes)} planned`
                 : 'No attempted blocks yet'}
@@ -276,28 +294,35 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-6 xl:col-span-7">
           <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12">
             {/* Today's Progress */}
-            <article className={`${CARD} flex h-full flex-col items-center justify-between gap-4 p-5 md:col-span-5`}>
-              <header className="flex w-full items-center justify-between gap-2">
-                <h2 className="font-headline text-title-lg text-on-surface">Today’s Progress</h2>
-                <span className="font-label text-label-sm text-on-surface-variant">Daily Target</span>
+            <article className={`${CARD} flex h-full flex-col items-center justify-between gap-5 p-5 md:col-span-5`}>
+              <header className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                <h2 className="whitespace-nowrap font-headline text-title-lg text-on-surface">
+                  Today’s Progress
+                </h2>
+                <span className="whitespace-nowrap rounded-full border border-outline-variant bg-surface-container px-2.5 py-1 font-label text-label-sm text-on-surface-variant">
+                  Daily Target
+                </span>
               </header>
 
               <ProgressRing
                 value={metrics.completionRate}
-                className="h-40 w-40"
+                className="h-44 w-44"
+                stroke={11}
                 label={`${metrics.completionRate}% of today’s goals complete`}
               >
                 <span
                   id="progress-ring-pct"
-                  className="font-display text-headline-lg tabular-nums text-on-surface"
+                  className="font-display text-[34px] font-bold leading-none tabular-nums tracking-tight text-on-surface"
                 >
                   {metrics.completionRate}%
                 </span>
-                <span className="font-label text-label-sm text-on-surface-variant">Completed</span>
+                <span className="mt-1.5 font-label text-label-sm uppercase tracking-[0.14em] text-on-surface-variant">
+                  Completed
+                </span>
               </ProgressRing>
 
-              <div className="flex w-full flex-col gap-1 text-center">
-                <p id="progress-ring-summary" className="font-body text-body-md tabular-nums text-on-surface">
+              <div className="flex w-full flex-col gap-1.5 text-center">
+                <p id="progress-ring-summary" className="font-body text-body-md font-medium tabular-nums text-on-surface">
                   {metrics.totalGoals > 0
                     ? `${metrics.completedGoals} of ${metrics.totalGoals} goals completed`
                     : 'No goals planned for today'}
@@ -313,19 +338,19 @@ export default function DashboardPage() {
             </article>
 
             {/* Weekly Productivity */}
-            <article className={`${CARD} flex h-full flex-col justify-between gap-4 p-5 md:col-span-7`}>
+            <article className={`${CARD} flex h-full flex-col justify-between gap-5 p-5 md:col-span-7`}>
               <header className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-headline text-title-lg text-on-surface">Weekly Productivity</h2>
                   <p className="font-body text-body-sm text-on-surface-variant">Daily completion rate</p>
                 </div>
-                <span className="font-label text-label-md tabular-nums text-tertiary">
+                <span className="rounded-full border border-tertiary/25 bg-tertiary/10 px-2.5 py-1 font-mono text-mono-md tabular-nums text-tertiary">
                   Avg {weeklyAverage}%
                 </span>
               </header>
 
               <div
-                className="flex h-40 items-end justify-between gap-2 px-1 pt-4 sm:gap-3"
+                className="flex h-44 items-end justify-between gap-2 px-1 pt-4 sm:gap-3"
                 role="list"
                 aria-label="Daily completion rate over the last seven days"
               >
@@ -345,11 +370,11 @@ export default function DashboardPage() {
                         {day.completionRate}%
                       </span>
                       <div
-                        className="flex h-[100px] w-full max-w-[28px] items-end overflow-hidden rounded-sm bg-surface-container-high"
+                        className="flex h-[100px] w-full max-w-[30px] items-end overflow-hidden rounded-md bg-surface-container-high"
                         title={`${day.shortDate}: ${day.completionRate}% completion · ${formatDuration(day.focusMinutes)} focus`}
                       >
                         <div
-                          className={`w-full rounded-sm transition-[height] duration-500 ${
+                          className={`w-full rounded-md transition-[height] duration-500 ${
                             day.isToday ? 'bg-primary-container' : BAR_FILLS[index % BAR_FILLS.length]
                           }`}
                           style={{
@@ -394,7 +419,7 @@ export default function DashboardPage() {
               </button>
             </header>
 
-            <div id="goals-list" className="flex flex-col gap-3">
+            <div id="goals-list" className="flex flex-col gap-2.5">
               {todayGoals.length === 0 ? (
                 <EmptyState
                   compact
@@ -440,7 +465,7 @@ export default function DashboardPage() {
             </div>
             <Link
               to="/timetable"
-              className="inline-flex shrink-0 items-center gap-1 font-label text-label-md text-primary hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-label text-label-md text-primary transition-colors hover:bg-primary/10"
             >
               <span>Full timetable</span>
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -465,7 +490,7 @@ export default function DashboardPage() {
               }
             />
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className={`${TILE} flex flex-col gap-0.5 p-3.5`}>
               {scheduledBlocks.map((block) => (
                 <ScheduleRow key={block.id} block={block} />
               ))}
